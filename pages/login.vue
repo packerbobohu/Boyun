@@ -1,0 +1,6 @@
+<script setup lang="ts">
+const mode=ref<'login'|'register'>('login')
+const email=ref(''),username=ref(''),password=ref(''),error=ref('')
+async function submit(){error.value='';try{await $fetch(`/api/auth/${mode.value}`,{method:'POST',body:{email:email.value,username:username.value,password:password.value}});await navigateTo('/')}catch(e:any){error.value=e.data?.statusMessage||'提交失败'}}
+</script>
+<template><div class="container page" style="max-width:480px"><NuxtLink to="/" class="brand">资源集.</NuxtLink><div class="panel" style="margin-top:30px"><div class="row"><button class="btn" :class="{secondary:mode!=='login'}" @click="mode='login'">登录</button><button class="btn" :class="{secondary:mode!=='register'}" @click="mode='register'">注册</button></div><h2>{{mode==='login'?'欢迎回来':'创建账号'}}</h2><form class="stack" @submit.prevent="submit"><input v-if="mode==='register'" v-model="username" class="field" placeholder="用户名" required><input v-model="email" class="field" type="email" placeholder="邮箱" required><input v-model="password" class="field" type="password" placeholder="密码（至少10位）" minlength="10" required><p v-if="error" class="error">{{error}}</p><button class="btn">{{mode==='login'?'登录':'注册并登录'}}</button></form><p class="muted" style="font-size:12px">请勿使用与其他网站相同的密码。</p></div></div></template>
