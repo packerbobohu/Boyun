@@ -16,12 +16,6 @@
 			"database_name": "resource-platform-db",
 			"database_id": "bf3052ee-8ad8-47b4-afff-63f97ce98585",
 			"migrations_dir": "migrations"
-		},
-		{
-			"binding": "y",
-			"database_name": "resource-platform-db",
-			"database_id": "bf3052ee-8ad8-47b4-afff-63f97ce98585",
-			"remote": true
 		}
 	],
 	"r2_buckets": [
