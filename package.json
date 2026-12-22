@@ -7,8 +7,8 @@
     "build": "nuxt build",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 migrations apply resource_db --local",
-    "db:remote": "wrangler d1 migrations apply resource_db --remote",
+    "db:local": "wrangler d1 migrations apply resource-platform-db --local",
+    "db:remote": "wrangler d1 migrations apply resource-platform-db --remote",
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
@@ -20,5 +20,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.20.0"
+  },
+  "engines": {
+    "node": ">=22.22.3"
   }
 }

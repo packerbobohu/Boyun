@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid'
 import { bucket } from '../utils/db'
 import { assertSameOrigin, requireAdmin } from '../utils/auth'
 export default defineEventHandler(async (event) => {
-  assertSameOrigin(); await requireAdmin()
+  assertSameOrigin(event); await requireAdmin(event)
   const form=await readMultipartFormData(event)
   const file=form?.find(x=>x.name==='file')
   if(!file?.data) throw createError({statusCode:400,statusMessage:'请选择文件'})
@@ -12,6 +12,6 @@ export default defineEventHandler(async (event) => {
   if(file.data.length>5*1024*1024) throw createError({statusCode:413,statusMessage:'图片不能超过 5MB'})
   const ext=type.split('/')[1].replace('jpeg','jpg')
   const key=`covers/${new Date().toISOString().slice(0,10)}/${nanoid()}.${ext}`
-  await bucket().put(key,file.data,{httpMetadata:{contentType:type}})
+  await bucket(event).put(key,file.data,{httpMetadata:{contentType:type}})
   return {ok:true,key,url:`/api/files/${key}`}
 })

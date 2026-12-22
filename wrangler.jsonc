@@ -1,31 +1,30 @@
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "resource-platform",
-	"main": ".output/server/index.mjs",
-	"compatibility_date": "2025-09-01",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"assets": {
-		"directory": ".output/public",
-		"binding": "ASSETS"
-	},
-	"d1_databases": [
-		{
-			"binding": "DB",
-			"database_name": "resource-platform-db",
-			"database_id": "bf3052ee-8ad8-47b4-afff-63f97ce98585",
-			"migrations_dir": "migrations"
-		}
-	],
-	"r2_buckets": [
-		{
-			"binding": "BUCKET",
-			"bucket_name": "resource-platform-assets"
-		}
-	],
-	"vars": {
-		"SITE_NAME": "Boyun",
-		"PUBLIC_SITE_URL": "https://Boyun.zhongyun.workers.dev.com"
-	}
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "resource-platform",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "resource-platform-db",
+      "database_id": "bf3052ee-8ad8-47b4-afff-63f97ce98585",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "resource-platform-assets"
+    }
+  ],
+  "vars": {
+    "SITE_NAME": "Boyun"
+  }
 }

@@ -1,140 +1,144 @@
-# 资源集 Resource Platform
+# Boyun / 资源集
 
 Nuxt 4 + Vue 3 + Cloudflare Workers + D1 + R2 的资源导航与分享平台。
 
-## 已包含功能
+## 项目功能
 
-- 前台首页、资源库搜索/分类、资源详情、多分享链接
-- 用户注册、登录、退出、个人收藏
-- 管理员一次性初始化
-- 后台资源 CRUD、封面图片上传、分类管理、用户角色/状态管理、站点设置、操作日志
-- D1 数据库迁移脚本、R2 对象存储绑定
-- 服务端会话（HttpOnly Cookie）、bcrypt 密码哈希、管理员服务端鉴权、Origin 来源校验
+- 首页、资源库、关键词搜索、分类筛选、资源详情和多分享链接
+- 用户注册、登录、退出及个人收藏
+- 首位管理员一次性初始化
+- 管理后台：资源增删改查、封面上传、分类管理、用户角色/状态管理、站点设置、操作日志
+- D1 数据库迁移，R2 图片存储
+- HttpOnly 会话 Cookie、bcrypt 密码哈希、服务端管理员鉴权和请求来源校验
 
-> 当前版本是可继续迭代的 MVP 工程。上线前仍需完成真实 Cloudflare 环境构建验证、邮件验证/找回密码、限流、内容审核、隐私政策与服务条款、备份与监控。请先在测试环境验证。
+## 部署前提
 
-## 1. 环境要求
-
-- Node.js 20+
+- Node.js **22.22.3 或更高版本**（建议使用当前受支持的 Node 22/24 版本）
 - npm
 - Cloudflare 账号
-- Wrangler CLI（项目依赖已包含）
+- 已启用 Workers、D1 和 R2 的 Cloudflare 账户
 
-## 2. 本地安装
+## 一、安装依赖
 
-```powershell
-cd resource-platform
+```bash
 npm install
-Copy-Item .dev.vars.example .dev.vars
-npm run dev
 ```
 
-本地开发时需要创建本地 D1 并执行迁移：
+## 二、检查并配置 Cloudflare 资源
 
-```powershell
-npx wrangler d1 create resource-platform-db --local
-npm run db:local
-```
-
-如果本地 Wrangler 无法自动发现数据库，请先确保 `wrangler.jsonc` 中 binding 名为 `DB`，并使用项目配置文件执行命令。
-
-## 3. 创建 Cloudflare 资源
+先登录 Cloudflare：
 
 ```bash
 npx wrangler login
+```
+
+创建 D1 数据库（如果账户中还没有该数据库）：
+
+```bash
 npx wrangler d1 create resource-platform-db
+```
+
+将命令返回的 `database_id` 填入 `wrangler.jsonc` 的 `d1_databases[0].database_id`。如果配置文件里现有 ID 已经属于你的 `resource-platform-db`，不要替换。
+
+创建 R2 bucket（如果还没有）：
+
+```bash
 npx wrangler r2 bucket create resource-platform-assets
 ```
 
-把 D1 创建命令返回的 `database_id` 填入 `wrangler.jsonc`，保留 binding 名称 `DB` 和 `BUCKET`。
+`wrangler.jsonc` 中的绑定名称必须保持为：
 
-部署前应用数据库迁移：
+- D1 binding：`DB`
+- R2 binding：`BUCKET`
+
+Bucket 名称必须与 `r2_buckets[0].bucket_name` 一致。Workers 名称 `resource-platform` 决定默认 workers.dev 子域名中的项目部分；首次发布时 Cloudflare 可能要求你在控制台启用 workers.dev 域名。
+
+## 三、初始化远程数据库
 
 ```bash
 npm run db:remote
 ```
 
-配置初始化管理员密钥（务必使用长随机字符串）：
+该命令会执行 `migrations/0001_init.sql`，创建用户、会话、分类、资源、资源链接、标签、收藏、站点设置和管理员日志表，并写入默认分类和站点设置。
+
+## 四、设置管理员初始化密钥
+
+生成一条足够长的随机字符串，然后执行：
 
 ```bash
 npx wrangler secret put BOOTSTRAP_SECRET
 ```
 
-部署：
+按提示粘贴随机密钥。该密钥不要写入 `wrangler.jsonc`、Git 仓库或公开文件。
+
+## 五、构建并部署
 
 ```bash
 npm run build
 npm run deploy
 ```
 
-如果 `npm run build` 报 Cloudflare/Nitro 适配错误，先确认 Node 版本、Wrangler 版本和 Nuxt 版本兼容，再根据当前 Nuxt Cloudflare 部署文档调整 preset。
+部署成功后，Wrangler 会输出网站访问地址，通常为：
 
-## 4. 初始化第一个管理员
+`https://resource-platform.<你的 workers.dev 子域名>.workers.dev`
 
-部署后，只允许在尚无管理员账号时调用一次：
+如果你绑定了自己的域名，则使用 Cloudflare 控制台配置的自定义域名。
+
+## 六、初始化第一个管理员
+
+打开网站管理员登录入口 `/admin/login`。首次使用前，需要向同域名接口发送一次初始化请求：
+
+`POST /api/auth/bootstrap`
+
+请求头：
 
 ```http
-POST /api/auth/bootstrap
 Content-Type: application/json
-Origin: https://你的域名
+Origin: https://你的实际网站域名
 ```
 
-请求体：
+请求体示例：
 
 ```json
 {
   "secret": "你设置的 BOOTSTRAP_SECRET",
   "email": "admin@example.com",
   "username": "站点管理员",
-  "password": "至少10位的强密码"
+  "password": "请设置至少10位的强密码"
 }
 ```
 
-成功后会自动登录。随后立即移除初始化密钥：
+成功后会自动建立管理员会话。初始化成功后，立即删除初始化密钥：
 
 ```bash
 npx wrangler secret delete BOOTSTRAP_SECRET
 ```
 
-后台入口：`https://你的域名/admin`。普通用户访问后台 API 会被服务端拒绝。
+之后从 `/admin/login` 登录后台。
 
-## 5. 资源管理
+## 本地开发
 
-- 后台新增资源，选择草稿/发布/归档状态。
-- 可添加多个外部分享链接，例如百度网盘、夸克网盘、阿里云盘等。
-- 图片上传限制为 JPG/PNG/WEBP/GIF，单张不超过 5MB，保存在 R2。
-- 分享链接在新窗口打开；仅收录拥有版权、已获授权或明确允许传播的资源。
+复制 `.dev.vars.example` 为 `.dev.vars`，将其中的初始化密钥改成仅用于本地的随机值。然后执行：
 
-## 6. 目录结构
-
-```text
-app.vue
-pages/
-  index.vue
-  library.vue
-  resource/[slug].vue
-  login.vue
-  favorites.vue
-  admin/
-server/
-  api/
-  utils/
-migrations/
-wrangler.jsonc
+```bash
+npm run db:local
+npm run dev
 ```
 
-## 7. 上线前安全清单
+如本地 D1 尚未初始化，先执行：
 
-- [ ] 使用强随机 `BOOTSTRAP_SECRET`，初始化后立即删除
-- [ ] 为生产域名启用 HTTPS
-- [ ] 配置 Cloudflare WAF / Rate Limiting，重点保护登录、注册、初始化接口
-- [ ] 生产环境禁用开放注册或增加邮箱验证（当前版本尚未实现邮箱验证）
-- [ ] 配置 D1 定期备份/导出，R2 生命周期和备份策略
-- [ ] 增加隐私政策、用户协议、版权投诉与内容下架流程
-- [ ] 对资源链接做安全审核，禁止恶意跳转和未经授权内容
-- [ ] 完成真实域名下注册、登录、权限、上传、CRUD、收藏全流程测试
-- [ ] 配置日志监控、异常告警和滥用处理机制
+```bash
+npx wrangler d1 migrations apply resource-platform-db --local
+```
 
-## 8. 当前版本边界
+## 常见部署问题
 
-当前实现没有邮件验证码、密码找回、OAuth、评论、支付、自动抓取、批量 Excel 导入、用户投稿审核工作流。可在后续版本按实际运营需要增加。
+1. **D1 未绑定**：确认 `wrangler.jsonc` 中 `binding` 是 `DB`，并确认 `database_id` 是当前账户的真实数据库 ID。
+2. **R2 未绑定**：确认 bucket 已创建，且配置中的 bucket 名称完全一致。
+3. **数据库表不存在**：先执行 `npm run db:remote`，再重新部署。
+4. **管理员初始化提示密钥未配置**：重新执行 `npx wrangler secret put BOOTSTRAP_SECRET`，确认 secret 写入了当前 Workers 项目。
+5. **构建提示 Node 版本不支持**：升级到 Node.js 22.22.3 或更高版本后重新执行 `npm install` 和 `npm run build`。
+
+## 上线安全提示
+
+当前版本是可部署的 MVP，不等于已完成完整生产安全加固。正式公开运营前，建议配置 Cloudflare WAF/Rate Limiting、定期备份 D1 和 R2、增加邮箱验证与密码找回、完善内容审核和版权投诉流程，并在真实域名下完整测试注册、登录、收藏、上传和后台操作。
