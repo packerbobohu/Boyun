@@ -1,5 +1,8 @@
-export default defineNuxtConfig({
+export default defineNuxtConfig({	
   compatibilityDate: '2025-09-01',
+  experimental: {
+    asyncContext: true
+  },
   devtools: { enabled: true },
   modules: [],
   css: ['~/assets/css/main.css'],
@@ -10,4 +13,5 @@ export default defineNuxtConfig({
       meta: [{ name: 'description', content: '综合资源导航与网盘资源分享平台' }]
     }
   }
+  
 })
