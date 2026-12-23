@@ -1,6 +1,14 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{ active?: string }>(), { active: '' })
-const { data: auth } = await useFetch<any>('/api/auth/me', { default: () => ({ user: null }) })
+const auth = ref<any>({ user: null })
+onMounted(async () => {
+  try {
+    const result: any = await $fetch('/api/auth/me', { credentials: 'same-origin' })
+    auth.value = result ?? { user: null }
+  } catch {
+    auth.value = { user: null }
+  }
+})
 </script>
 
 <template>

@@ -44,10 +44,13 @@ watch(() => route.query.section, async (value) => {
   if (me.value?.user?.role === 'admin' && !pending.value) await loadSection(next)
 })
 onMounted(async()=>{
-  pending.value=true
-  const ok=await verifyAdmin()
-  if(ok) await Promise.all([loadStats(),loadSection(section.value)])
-  pending.value=false
+  pending.value = true
+  try {
+    const ok = await verifyAdmin()
+    if (ok) await Promise.allSettled([loadStats(), loadSection(section.value)])
+  } finally {
+    pending.value = false
+  }
 })
 async function edit(item:any) { editing.value=item?.id||null; form.value=item?await $fetch(`/api/admin/resources/${item.id}`):blank() }
 async function save() { error.value=''; try { if(editing.value) await $fetch(`/api/admin/resources/${editing.value}`,{method:'PUT',body:form.value}); else await $fetch('/api/admin/resources',{method:'POST',body:form.value}); notice.value='资源已保存'; editing.value=null; form.value=blank(); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'保存失败' } }
@@ -74,7 +77,7 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
     <div class="admin-side-bottom"><a href="/" target="_blank"><span class="admin-nav-icon">↗</span>访问前台</a><a href="#" @click.prevent="logout"><span class="admin-nav-icon">⇥</span>退出登录</a></div>
   </aside>
   <main class="admin-main"><div class="admin-content">
-    <div class="admin-topline"><div><span class="section-kicker">OVERVIEW / MANAGEMENT</span><h1>管理控制台</h1><p>你好，{{me.user.username}}。欢迎回来管理你的资源平台。</p></div><button class="btn btn-secondary btn-small" @click="loadStats">↻ 刷新数据</button></div>
+    <div class="admin-topline"><div><span class="section-kicker">OVERVIEW / MANAGEMENT</span><h1>管理控制台</h1><p>你好，{{me?.user?.username || '管理员'}}。欢迎回来管理你的资源平台。</p></div><button class="btn btn-secondary btn-small" @click="loadStats">↻ 刷新数据</button></div>
     <div v-if="stats" class="stat-grid"><div class="stat"><span class="stat-label">用户总数</span><strong>{{stats.users}}</strong></div><div class="stat"><span class="stat-label">资源总数</span><strong>{{stats.resources}}</strong></div><div class="stat"><span class="stat-label">已发布资源</span><strong>{{stats.published}}</strong></div><div class="stat"><span class="stat-label">累计收藏</span><strong>{{stats.favorites}}</strong></div></div>
     <p v-if="notice" class="notice">{{notice}}</p><p v-if="error" class="error">{{error}}</p>
     <section v-if="section==='resources'" class="admin-panel">

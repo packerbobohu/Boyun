@@ -1,30 +1,35 @@
 <script setup lang="ts">
 const keyword = ref('')
-
-// Keep the existing public APIs and response shapes unchanged.
-const { data: categories, pending: categoriesPending } = await useFetch<any[]>('/api/categories', {
-  default: () => []
-})
-const { data: resources, pending: resourcesPending, error: resourcesError } = await useFetch<any>('/api/resources', {
-  query: { size: 6 },
-  default: () => ({ items: [], total: 0, page: 1, size: 6 })
-})
+const categories = ref<any[]>([])
+const categoriesPending = ref(true)
+const resources = ref<any>({ items: [], total: 0, page: 1, size: 6 })
+const resourcesPending = ref(true)
+const resourcesError = ref(false)
 
 const popularSearches = ['AI 工具', '办公软件', '设计素材', '学习教程']
 const categoryIcons = ['▦', '⌘', '✳', '◈', '▤', '⌁', '✦', '◉']
-
-const resourceItems = computed(() => resources.value?.items ?? [])
-const resourceTotal = computed(() => Number(resources.value?.total ?? 0))
-const categoryTotal = computed(() => categories.value?.length ?? 0)
+const resourceItems = computed(() => Array.isArray(resources.value) ? resources.value : (resources.value?.items ?? []))
+const resourceTotal = computed(() => Number(Array.isArray(resources.value) ? resources.value.length : (resources.value?.total ?? resourceItems.value.length)))
+const categoryTotal = computed(() => categories.value.length)
 
 function search(value = keyword.value) {
   const q = value.trim()
-  window.location.href = q ? `/library?q=${encodeURIComponent(q)}` : '/library'
+  if (import.meta.client) window.location.assign(q ? `/library?q=${encodeURIComponent(q)}` : '/library')
 }
+function categoryIcon(index: number) { return categoryIcons[index % categoryIcons.length] }
 
-function categoryIcon(index: number) {
-  return categoryIcons[index % categoryIcons.length]
-}
+// Client-side loading keeps an API/SSR failure from preventing the page shell from rendering.
+onMounted(async () => {
+  const categoryTask = $fetch<any>('/api/categories', { credentials: 'same-origin' })
+    .then((data) => { categories.value = Array.isArray(data) ? data : (data?.items ?? []) })
+    .catch(() => { categories.value = [] })
+    .finally(() => { categoriesPending.value = false })
+  const resourceTask = $fetch<any>('/api/resources', { query: { size: 6 }, credentials: 'same-origin' })
+    .then((data) => { resources.value = data ?? { items: [], total: 0 } })
+    .catch(() => { resourcesError.value = true; resources.value = { items: [], total: 0 } })
+    .finally(() => { resourcesPending.value = false })
+  await Promise.allSettled([categoryTask, resourceTask])
+})
 </script>
 
 <template>
