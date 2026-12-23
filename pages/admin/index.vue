@@ -1,24 +1,63 @@
 <script setup lang="ts">
-const {data:me,pending}=await useFetch<any>('/api/auth/me')
-const {data:stats,refresh}=await useFetch<any>('/api/admin/dashboard')
-const section=ref('resources')
-const resources=ref<any[]>([]),categories=ref<any[]>([]),users=ref<any[]>([]),settings=ref<any[]>([]),logs=ref<any[]>([])
-const editing=ref<any>(null),notice=ref(''),error=ref('')
-const blank=()=>({title:'',slug:'',summary:'',description:'',cover_url:'',category_id:'',status:'draft',is_featured:false,links:[]})
-const form=ref<any>(blank())
-const newCategory=ref({name:'',slug:'',description:''})
-async function guard(){if(!me.value?.user){await navigateTo('/admin/login');return false}if(me.value.user.role!=='admin'){await navigateTo('/');return false}return true}
-async function load(){if(!await guard())return; if(section.value==='resources'){resources.value=await $fetch('/api/admin/resources') as any[];categories.value=await $fetch('/api/admin/categories') as any[];}if(section.value==='categories')categories.value=await $fetch('/api/admin/categories') as any[];if(section.value==='users')users.value=await $fetch('/api/admin/users') as any[];if(section.value==='settings')settings.value=await $fetch('/api/admin/settings') as any[];if(section.value==='logs')logs.value=await $fetch('/api/admin/logs') as any[]}
-onMounted(load);watch(section,load)
-async function edit(item:any){editing.value=item?.id||null;form.value=item?await $fetch(`/api/admin/resources/${item.id}`):blank()}
-async function save(){error.value='';try{if(editing.value)await $fetch(`/api/admin/resources/${editing.value}`,{method:'PUT',body:form.value});else await $fetch('/api/admin/resources',{method:'POST',body:form.value});notice.value='资源已保存';editing.value=null;form.value=blank();await load();await refresh()}catch(e:any){error.value=e.data?.statusMessage||'保存失败'}}
-async function del(id:string){if(!confirm('确定删除该资源？此操作不可恢复。'))return;await $fetch(`/api/admin/resources/${id}`,{method:'DELETE'});await load();await refresh()}
-async function addCategory(){try{await $fetch('/api/admin/categories',{method:'POST',body:newCategory.value});newCategory.value={name:'',slug:'',description:''};await load()}catch(e:any){error.value=e.data?.statusMessage||'添加失败'}}
-async function removeCategory(id:string){if(confirm('确定删除分类？')){await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'});await load()}}
-async function changeUser(u:any){await $fetch(`/api/admin/users/${u.id}`,{method:'PUT',body:{role:u.role,status:u.status}})}
-async function saveSettings(){const obj=Object.fromEntries(settings.value.map(x=>[x.key,x.value]));await $fetch('/api/admin/settings',{method:'PUT',body:obj});notice.value='设置已保存'}
-async function uploadCover(e:Event){const file=(e.target as HTMLInputElement).files?.[0];if(!file)return;const fd=new FormData();fd.append('file',file);try{const r:any=await $fetch('/api/upload',{method:'POST',body:fd});form.value.cover_url=r.url}catch(err:any){error.value=err.data?.statusMessage||'上传失败'}}
-async function logout(){await $fetch('/api/auth/logout',{method:'POST'});await navigateTo('/admin/login')}
+type AdminSection = 'resources' | 'categories' | 'users' | 'settings' | 'logs'
+const route = useRoute()
+const validSections: AdminSection[] = ['resources', 'categories', 'users', 'settings', 'logs']
+const requestedSection = typeof route.query.section === 'string' ? route.query.section : ''
+const section = ref<AdminSection>(validSections.includes(requestedSection as AdminSection) ? requestedSection as AdminSection : 'resources')
+const me = ref<any>(null), stats = ref<any>(null), pending = ref(true)
+const resources = ref<any[]>([]), categories = ref<any[]>([]), users = ref<any[]>([]), settings = ref<any[]>([]), logs = ref<any[]>([])
+const editing = ref<any>(null), notice = ref(''), error = ref('')
+const blank = () => ({ title:'', slug:'', summary:'', description:'', cover_url:'', category_id:'', status:'draft', is_featured:false, links:[] })
+const form = ref<any>(blank())
+const newCategory = ref({ name:'', slug:'', description:'' })
+
+async function verifyAdmin() {
+  try {
+    const result:any = await $fetch('/api/auth/me', { credentials:'same-origin' })
+    if (!result?.user || result.user.role !== 'admin') { await navigateTo('/admin/login', { replace:true }); return false }
+    me.value = result
+    return true
+  } catch { await navigateTo('/admin/login', { replace:true }); return false }
+}
+async function loadStats() {
+  try { stats.value = await $fetch('/api/admin/dashboard', { credentials:'same-origin' }) }
+  catch (e:any) { error.value = e.data?.statusMessage || e.message || '统计数据加载失败' }
+}
+async function loadSection(target:AdminSection=section.value) {
+  error.value=''
+  try {
+    if (target==='resources') { const [r,c]=await Promise.all([$fetch<any[]>('/api/admin/resources'),$fetch<any[]>('/api/admin/categories')]); resources.value=r; categories.value=c }
+    else if (target==='categories') categories.value=await $fetch<any[]>('/api/admin/categories')
+    else if (target==='users') users.value=await $fetch<any[]>('/api/admin/users')
+    else if (target==='settings') settings.value=await $fetch<any[]>('/api/admin/settings')
+    else if (target==='logs') logs.value=await $fetch<any[]>('/api/admin/logs')
+  } catch(e:any) { error.value=e.data?.statusMessage || e.message || '后台数据加载失败，请检查登录状态和接口' }
+}
+// URL query 是后台菜单状态的唯一来源：点击菜单、刷新、前进/后退均同步切换面板。
+function normalizeSection(value: unknown): AdminSection {
+  const candidate = typeof value === 'string' ? value : ''
+  return validSections.includes(candidate as AdminSection) ? candidate as AdminSection : 'resources'
+}
+watch(() => route.query.section, async (value) => {
+  const next = normalizeSection(value)
+  section.value = next
+  if (me.value?.user?.role === 'admin' && !pending.value) await loadSection(next)
+})
+onMounted(async()=>{
+  pending.value=true
+  const ok=await verifyAdmin()
+  if(ok) await Promise.all([loadStats(),loadSection(section.value)])
+  pending.value=false
+})
+async function edit(item:any) { editing.value=item?.id||null; form.value=item?await $fetch(`/api/admin/resources/${item.id}`):blank() }
+async function save() { error.value=''; try { if(editing.value) await $fetch(`/api/admin/resources/${editing.value}`,{method:'PUT',body:form.value}); else await $fetch('/api/admin/resources',{method:'POST',body:form.value}); notice.value='资源已保存'; editing.value=null; form.value=blank(); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'保存失败' } }
+async function del(id:string) { if(!confirm('确定删除该资源？此操作不可恢复。'))return; try { await $fetch(`/api/admin/resources/${id}`,{method:'DELETE'}); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
+async function addCategory() { try { await $fetch('/api/admin/categories',{method:'POST',body:newCategory.value}); newCategory.value={name:'',slug:'',description:''}; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'添加失败' } }
+async function removeCategory(id:string) { if(!confirm('确定删除分类？'))return; try { await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'}); await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
+async function changeUser(u:any) { try { await $fetch(`/api/admin/users/${u.id}`,{method:'PUT',body:{role:u.role,status:u.status}}); notice.value='用户信息已更新' } catch(e:any) { error.value=e.data?.statusMessage||'用户更新失败' } }
+async function saveSettings() { try { const obj=Object.fromEntries(settings.value.map(x=>[x.key,x.value])); await $fetch('/api/admin/settings',{method:'PUT',body:obj}); notice.value='设置已保存' } catch(e:any) { error.value=e.data?.statusMessage||'设置保存失败' } }
+async function uploadCover(e:Event) { const file=(e.target as HTMLInputElement).files?.[0]; if(!file)return; const fd=new FormData(); fd.append('file',file); try { const r:any=await $fetch('/api/upload',{method:'POST',body:fd}); form.value.cover_url=r.url } catch(err:any) { error.value=err.data?.statusMessage||'上传失败' } }
+async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'}) } finally { window.location.assign('/admin/login') } }
 </script>
 <template>
 <div v-if="pending" class="container page">正在验证管理员身份…</div>
@@ -26,16 +65,16 @@ async function logout(){await $fetch('/api/auth/logout',{method:'POST'});await n
   <aside class="admin-side">
     <div class="admin-brand"><span class="brand-mark"><span></span><span></span><span></span></span><div><strong>资源集 · 控制台</strong><small>RESOURCE HUB ADMIN</small></div></div>
     <div class="admin-nav-label">内容管理</div>
-    <a href="#" :class="{active:section==='resources'}" @click.prevent="section='resources'"><span class="admin-nav-icon">▦</span>资源管理</a>
-    <a href="#" :class="{active:section==='categories'}" @click.prevent="section='categories'"><span class="admin-nav-icon">▤</span>分类管理</a>
+    <NuxtLink :to="{ path: '/admin', query: { section: 'resources' } }" class="admin-nav-link" :class="{ active: section === 'resources' }" :aria-current="section === 'resources' ? 'page' : undefined"><span class="admin-nav-icon">▦</span>资源管理</NuxtLink>
+    <NuxtLink :to="{ path: '/admin', query: { section: 'categories' } }" class="admin-nav-link" :class="{ active: section === 'categories' }" :aria-current="section === 'categories' ? 'page' : undefined"><span class="admin-nav-icon">▤</span>分类管理</NuxtLink>
     <div class="admin-nav-label">平台管理</div>
-    <a href="#" :class="{active:section==='users'}" @click.prevent="section='users'"><span class="admin-nav-icon">♙</span>用户管理</a>
-    <a href="#" :class="{active:section==='settings'}" @click.prevent="section='settings'"><span class="admin-nav-icon">⚙</span>站点设置</a>
-    <a href="#" :class="{active:section==='logs'}" @click.prevent="section='logs'"><span class="admin-nav-icon">◷</span>操作日志</a>
+    <NuxtLink :to="{ path: '/admin', query: { section: 'users' } }" class="admin-nav-link" :class="{ active: section === 'users' }" :aria-current="section === 'users' ? 'page' : undefined"><span class="admin-nav-icon">♙</span>用户管理</NuxtLink>
+    <NuxtLink :to="{ path: '/admin', query: { section: 'settings' } }" class="admin-nav-link" :class="{ active: section === 'settings' }" :aria-current="section === 'settings' ? 'page' : undefined"><span class="admin-nav-icon">⚙</span>站点设置</NuxtLink>
+    <NuxtLink :to="{ path: '/admin', query: { section: 'logs' } }" class="admin-nav-link" :class="{ active: section === 'logs' }" :aria-current="section === 'logs' ? 'page' : undefined"><span class="admin-nav-icon">◷</span>操作日志</NuxtLink>
     <div class="admin-side-bottom"><a href="/" target="_blank"><span class="admin-nav-icon">↗</span>访问前台</a><a href="#" @click.prevent="logout"><span class="admin-nav-icon">⇥</span>退出登录</a></div>
   </aside>
   <main class="admin-main"><div class="admin-content">
-    <div class="admin-topline"><div><span class="section-kicker">OVERVIEW / MANAGEMENT</span><h1>管理控制台</h1><p>你好，{{me.user.username}}。欢迎回来管理你的资源平台。</p></div><button class="btn btn-secondary btn-small" @click="refresh">↻ 刷新数据</button></div>
+    <div class="admin-topline"><div><span class="section-kicker">OVERVIEW / MANAGEMENT</span><h1>管理控制台</h1><p>你好，{{me.user.username}}。欢迎回来管理你的资源平台。</p></div><button class="btn btn-secondary btn-small" @click="loadStats">↻ 刷新数据</button></div>
     <div v-if="stats" class="stat-grid"><div class="stat"><span class="stat-label">用户总数</span><strong>{{stats.users}}</strong></div><div class="stat"><span class="stat-label">资源总数</span><strong>{{stats.resources}}</strong></div><div class="stat"><span class="stat-label">已发布资源</span><strong>{{stats.published}}</strong></div><div class="stat"><span class="stat-label">累计收藏</span><strong>{{stats.favorites}}</strong></div></div>
     <p v-if="notice" class="notice">{{notice}}</p><p v-if="error" class="error">{{error}}</p>
     <section v-if="section==='resources'" class="admin-panel">

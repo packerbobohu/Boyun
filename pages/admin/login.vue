@@ -2,7 +2,8 @@
 const email = ref(''), password = ref(''), error = ref(''), loading = ref(false)
 async function login() {
   error.value = ''; loading.value = true
-  try { await $fetch('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } }); const me: any = await $fetch('/api/auth/me'); if (me.user?.role !== 'admin') { await $fetch('/api/auth/logout', { method: 'POST' }); throw new Error('当前账号不是管理员') }; await navigateTo('/admin') }
+  try { await $fetch('/api/auth/login', { method: 'POST', body: { email: email.value, password: password.value } }); const me: any = await $fetch('/api/auth/me'); if (me.user?.role !== 'admin') { await $fetch('/api/auth/logout', { method: 'POST' }); throw new Error('当前账号不是管理员') }; // 整页跳转，确保登录响应中的 HttpOnly Session Cookie 生效
+    window.location.assign('/admin') }
   catch (e: any) { error.value = e.data?.statusMessage || e.message || '登录失败' }
   finally { loading.value = false }
 }
