@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const router = useRouter()
 const keyword = ref('')
 const categories = ref<any[]>([])
 const categoriesPending = ref(true)
@@ -14,7 +15,7 @@ const categoryTotal = computed(() => categories.value.length)
 
 function search(value = keyword.value) {
   const q = value.trim()
-  if (import.meta.client) window.location.assign(q ? `/library?q=${encodeURIComponent(q)}` : '/library')
+  void router.push(q ? { path: '/library', query: { q } } : { path: '/library' })
 }
 function categoryIcon(index: number) { return categoryIcons[index % categoryIcons.length] }
 
@@ -151,24 +152,24 @@ onMounted(async () => {
             <h2>按分类，快速找到所需</h2>
             <p>清晰的资源分类，让每一次查找都更高效。</p>
           </div>
-          <a href="/library" class="home-section-link">全部资源分类 <span>↗</span></a>
+          <NuxtLink to="/library" class="home-section-link">全部资源分类 <span>↗</span></NuxtLink>
         </div>
 
         <div v-if="categories?.length" class="home-category-grid">
-          <a
+          <NuxtLink
             v-for="(category, index) in categories.slice(0, 8)"
             :key="category.id"
-            :href="`/library?category=${encodeURIComponent(category.slug)}`"
+            :to="{ path: '/library', query: { category: category.slug } }"
             class="home-category-card"
           >
             <span class="home-category-icon" :class="`tone-${index % 4}`">{{ categoryIcon(index) }}</span>
             <span class="home-category-copy"><b>{{ category.name }}</b><small>{{ category.description || '发现更多优质内容' }}</small></span>
             <span class="home-category-arrow">↗</span>
-          </a>
+          </NuxtLink>
         </div>
         <div v-else-if="!categoriesPending" class="home-category-empty">
           <span>分类正在整理中</span>
-          <a href="/library">先去资源库逛逛 ↗</a>
+          <NuxtLink to="/library">先去资源库逛逛 ↗</NuxtLink>
         </div>
         <div v-else class="home-category-loading" aria-label="正在加载分类"><i></i><i></i><i></i><i></i></div>
       </section>
@@ -181,7 +182,7 @@ onMounted(async () => {
               <h2>值得收藏的精选资源</h2>
               <p>从实用工具到学习资料，发现能真正帮到你的内容。</p>
             </div>
-            <a href="/library" class="home-section-link">探索全部资源 <span>↗</span></a>
+            <NuxtLink to="/library" class="home-section-link">探索全部资源 <span>↗</span></NuxtLink>
           </div>
 
           <div v-if="resourceItems.length" class="resource-grid home-resource-grid">
@@ -194,7 +195,7 @@ onMounted(async () => {
             <span class="home-empty-symbol">✦</span>
             <h3>{{ resourcesError ? '资源暂时无法加载' : '第一批精选资源，正在路上' }}</h3>
             <p>{{ resourcesError ? '请稍后刷新页面，或前往资源库重试。' : '资源库正在持续整理中，欢迎先浏览分类，发现更多内容。' }}</p>
-            <a href="/library" class="home-empty-button">浏览资源库 <span>↗</span></a>
+            <NuxtLink to="/library" class="home-empty-button">浏览资源库 <span>↗</span></NuxtLink>
           </div>
         </div>
       </section>
@@ -205,7 +206,7 @@ onMounted(async () => {
             <span class="home-section-kicker">A BETTER WAY TO DISCOVER</span>
             <h2>把寻找资源这件事，<br><span>变得简单一点。</span></h2>
             <p>从发现到收藏，从浏览到获取，让好资源自然融入你的工作与学习。</p>
-            <a href="/library" class="home-value-cta">现在开始探索 <span>↗</span></a>
+            <NuxtLink to="/library" class="home-value-cta">现在开始探索 <span>↗</span></NuxtLink>
           </div>
           <div class="home-value-list">
             <div class="home-value-item"><span class="home-value-number">01</span><span class="home-value-icon">⌕</span><div><b>快速发现</b><small>关键词搜索与分类浏览，快速定位需要的内容。</small></div></div>
