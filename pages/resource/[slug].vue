@@ -15,7 +15,6 @@ async function favorite() {
     <article v-else-if="r" class="detail-panel">
       <NuxtLink to="/library" class="text-link">← 返回资源库</NuxtLink>
       <div style="margin-top:22px"><span class="category-label">{{ r.category_name || '精选资源' }}</span><h1>{{ r.title }}</h1><p class="detail-summary">{{ r.summary }}</p></div>
-      <img v-if="r.cover_url" :src="r.cover_url" :alt="r.title" class="detail-cover">
       <div v-if="r.description" class="detail-description">{{ r.description }}</div>
       <div class="spread" style="margin:28px 0 15px"><h2 class="detail-section-title">获取资源</h2><button class="btn btn-secondary" @click="favorite">☆ 收藏资源</button></div>
       <p v-if="message" class="notice">{{ message }}</p>
