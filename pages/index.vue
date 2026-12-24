@@ -19,17 +19,28 @@ function search(value = keyword.value) {
 }
 function categoryIcon(index: number) { return categoryIcons[index % categoryIcons.length] }
 
-// Client-side loading keeps an API/SSR failure from preventing the page shell from rendering.
-onMounted(async () => {
-  const categoryTask = $fetch<any>('/api/categories', { credentials: 'same-origin' })
-    .then((data) => { categories.value = Array.isArray(data) ? data : (data?.items ?? []) })
-    .catch(() => { categories.value = [] })
-    .finally(() => { categoriesPending.value = false })
-  const resourceTask = $fetch<any>('/api/resources', { query: { size: 6 }, credentials: 'same-origin' })
-    .then((data) => { resources.value = data ?? { items: [], total: 0 } })
-    .catch(() => { resourcesError.value = true; resources.value = { items: [], total: 0 } })
-    .finally(() => { resourcesPending.value = false })
-  await Promise.allSettled([categoryTask, resourceTask])
+// Load the home data through Nuxt's async-data lifecycle. This keeps the
+// server-rendered page and client navigation in sync and avoids a blank/loading
+// frame on every route return.
+await useAsyncData('home-page-data', async () => {
+  const [categoryResult, resourceResult] = await Promise.allSettled([
+    $fetch<any[]>('/api/categories'),
+    $fetch<any>('/api/resources', { query: { size: 6 } })
+  ])
+  if (categoryResult.status === 'fulfilled') {
+    categories.value = Array.isArray(categoryResult.value) ? categoryResult.value : []
+  } else {
+    categories.value = []
+  }
+  if (resourceResult.status === 'fulfilled') {
+    resources.value = resourceResult.value ?? { items: [], total: 0 }
+  } else {
+    resourcesError.value = true
+    resources.value = { items: [], total: 0 }
+  }
+  categoriesPending.value = false
+  resourcesPending.value = false
+  return true
 })
 </script>
 
