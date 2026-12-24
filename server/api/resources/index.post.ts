@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid'
-import { db, logAdmin } from '../../../utils/db'
-import { assertSameOrigin, requireAdmin } from '../../../utils/auth'
+import { db, logAdmin } from '../../utils/db'
+import { assertSameOrigin, requireAdmin } from '../../utils/auth'
 
 function slugify(value: string) {
   return value.toLowerCase().trim().replace(/[\s_]+/g, '-').replace(/[^\p{L}\p{N}-]/gu, '').replace(/-+/g, '-').slice(0, 80) || nanoid(8)
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
     }
     statements.push(db(event).prepare(
       'INSERT INTO resource_links(id,resource_id,platform,url,access_code,note,sort_order) VALUES(?,?,?,?,?,?,?)'
-    ).bind(nanoid(), id, platform, url, String(link.access_code || ''), String(link.note || ''), Number(link.sort_order || index)))
+    ).bind(nanoid(), id, platform, url, String(link.access_code || ''), String(link.note || ''), Number(link.sort_order ?? index)))
   }
 
   try {

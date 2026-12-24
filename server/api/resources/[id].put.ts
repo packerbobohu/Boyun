@@ -1,5 +1,5 @@
-import { db, logAdmin } from '../../../utils/db'
-import { assertSameOrigin, requireAdmin } from '../../../utils/auth'
+import { db, logAdmin } from '../../utils/db'
+import { assertSameOrigin, requireAdmin } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
     }
     statements.push(db(event).prepare(
       'INSERT INTO resource_links(id,resource_id,platform,url,access_code,note,sort_order) VALUES(?,?,?,?,?,?,?)'
-    ).bind(crypto.randomUUID(), id, platform, url, String(link.access_code || ''), String(link.note || ''), Number(link.sort_order || index)))
+    ).bind(crypto.randomUUID(), id, platform, url, String(link.access_code || ''), String(link.note || ''), Number(link.sort_order ?? index)))
   }
 
   try {

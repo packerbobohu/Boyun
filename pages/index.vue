@@ -1,14 +1,39 @@
 <script setup lang="ts">
 const router = useRouter()
 const keyword = ref('')
-const categories = ref<any[]>([])
-const categoriesPending = ref(true)
-const resources = ref<any>({ items: [], total: 0, page: 1, size: 6 })
-const resourcesPending = ref(true)
-const resourcesError = ref(false)
-
 const popularSearches = ['AI 工具', '办公软件', '设计素材', '学习教程']
 const categoryIcons = ['▦', '⌘', '✳', '◈', '▤', '⌁', '✦', '◉']
+
+// Return the data from useAsyncData instead of mutating local refs inside the
+// handler. Nuxt can then serialize and hydrate the exact same payload during
+// SSR and client-side navigation, avoiding a blank first frame.
+const { data: homeData } = await useAsyncData('home-page-data', async () => {
+  const [categoryResult, resourceResult] = await Promise.allSettled([
+    $fetch<any[]>('/api/categories'),
+    $fetch<any>('/api/resources', { query: { size: 6 } })
+  ])
+
+  return {
+    categories: categoryResult.status === 'fulfilled' && Array.isArray(categoryResult.value)
+      ? categoryResult.value
+      : [],
+    resources: resourceResult.status === 'fulfilled'
+      ? (resourceResult.value ?? { items: [], total: 0 })
+      : { items: [], total: 0 },
+    resourcesError: resourceResult.status === 'rejected'
+  }
+}, {
+  default: () => ({
+    categories: [],
+    resources: { items: [], total: 0 },
+    resourcesError: false
+  }),
+  deep: false
+})
+
+const categories = computed(() => homeData.value?.categories ?? [])
+const resources = computed(() => homeData.value?.resources ?? { items: [], total: 0 })
+const resourcesError = computed(() => homeData.value?.resourcesError ?? false)
 const resourceItems = computed(() => Array.isArray(resources.value) ? resources.value : (resources.value?.items ?? []))
 const resourceTotal = computed(() => Number(Array.isArray(resources.value) ? resources.value.length : (resources.value?.total ?? resourceItems.value.length)))
 const categoryTotal = computed(() => categories.value.length)
@@ -18,30 +43,6 @@ function search(value = keyword.value) {
   void router.push(q ? { path: '/library', query: { q } } : { path: '/library' })
 }
 function categoryIcon(index: number) { return categoryIcons[index % categoryIcons.length] }
-
-// Load the home data through Nuxt's async-data lifecycle. This keeps the
-// server-rendered page and client navigation in sync and avoids a blank/loading
-// frame on every route return.
-await useAsyncData('home-page-data', async () => {
-  const [categoryResult, resourceResult] = await Promise.allSettled([
-    $fetch<any[]>('/api/categories'),
-    $fetch<any>('/api/resources', { query: { size: 6 } })
-  ])
-  if (categoryResult.status === 'fulfilled') {
-    categories.value = Array.isArray(categoryResult.value) ? categoryResult.value : []
-  } else {
-    categories.value = []
-  }
-  if (resourceResult.status === 'fulfilled') {
-    resources.value = resourceResult.value ?? { items: [], total: 0 }
-  } else {
-    resourcesError.value = true
-    resources.value = { items: [], total: 0 }
-  }
-  categoriesPending.value = false
-  resourcesPending.value = false
-  return true
-})
 </script>
 
 <template>
@@ -178,11 +179,10 @@ await useAsyncData('home-page-data', async () => {
             <span class="home-category-arrow">↗</span>
           </NuxtLink>
         </div>
-        <div v-else-if="!categoriesPending" class="home-category-empty">
+        <div v-else class="home-category-empty">
           <span>分类正在整理中</span>
           <NuxtLink to="/library">先去资源库逛逛 ↗</NuxtLink>
         </div>
-        <div v-else class="home-category-loading" aria-label="正在加载分类"><i></i><i></i><i></i><i></i></div>
       </section>
 
       <section class="home-featured-section">
@@ -198,9 +198,6 @@ await useAsyncData('home-page-data', async () => {
 
           <div v-if="resourceItems.length" class="resource-grid home-resource-grid">
             <ResourceCard v-for="resource in resourceItems" :key="resource.id" :resource="resource" />
-          </div>
-          <div v-else-if="resourcesPending" class="home-resource-loading">
-            <div v-for="n in 3" :key="n" class="home-resource-skeleton"><i></i><span></span><span></span></div>
           </div>
           <div v-else class="home-resource-empty">
             <span class="home-empty-symbol">✦</span>

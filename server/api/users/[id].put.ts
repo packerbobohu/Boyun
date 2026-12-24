@@ -1,13 +1,13 @@
-import { db, logAdmin } from '../../../utils/db'
-import { assertSameOrigin, requireAdmin } from '../../../utils/auth'
+import { db, logAdmin } from '../../utils/db'
+import { assertSameOrigin, requireAdmin } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
   const admin = await requireAdmin(event)
   const id = getRouterParam(event, 'id')!
   const body = await readBody(event)
-  if (id === admin.id && body.status === 'disabled') {
-    throw createError({ statusCode: 400, statusMessage: '不能禁用当前登录管理员' })
+  if (id === admin.id && (body.role !== 'admin' || body.status === 'disabled')) {
+    throw createError({ statusCode: 400, statusMessage: '不能移除或禁用当前登录管理员的管理员权限' })
   }
   const role = body.role === 'admin' ? 'admin' : 'user'
   const status = body.status === 'disabled' ? 'disabled' : 'active'

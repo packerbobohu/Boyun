@@ -1,5 +1,5 @@
-import { db, logAdmin } from '../../../utils/db'
-import { assertSameOrigin, requireAdmin } from '../../../utils/auth'
+import { db, logAdmin } from '../../utils/db'
+import { assertSameOrigin, requireAdmin } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   assertSameOrigin(event)

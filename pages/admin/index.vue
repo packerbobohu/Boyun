@@ -6,7 +6,8 @@ const requestedSection = typeof route.query.section === 'string' ? route.query.s
 const section = ref<AdminSection>(validSections.includes(requestedSection as AdminSection) ? requestedSection as AdminSection : 'resources')
 const me = ref<any>(null), stats = ref<any>(null), pending = ref(true)
 const resources = ref<any[]>([]), categories = ref<any[]>([]), users = ref<any[]>([]), settings = ref<any[]>([]), logs = ref<any[]>([])
-const editing = ref<any>(null), notice = ref(''), error = ref('')
+const editing = ref<any>(null), formOpen = ref(false), notice = ref(''), error = ref('')
+const sectionLoadId = ref(0)
 const blank = () => ({ title:'', slug:'', summary:'', description:'', cover_url:'', category_id:'', status:'draft', is_featured:false, links:[] })
 const form = ref<any>(blank())
 const newCategory = ref({ name:'', slug:'', description:'' })
@@ -24,14 +25,33 @@ async function loadStats() {
   catch (e:any) { error.value = e.data?.statusMessage || e.message || '统计数据加载失败' }
 }
 async function loadSection(target:AdminSection=section.value) {
-  error.value=''
+  const requestId = ++sectionLoadId.value
+  error.value = ''
   try {
-    if (target==='resources') { const [r,c]=await Promise.all([$fetch<any[]>('/api/admin/resources'),$fetch<any[]>('/api/admin/categories')]); resources.value=r; categories.value=c }
-    else if (target==='categories') categories.value=await $fetch<any[]>('/api/admin/categories')
-    else if (target==='users') users.value=await $fetch<any[]>('/api/admin/users')
-    else if (target==='settings') settings.value=await $fetch<any[]>('/api/admin/settings')
-    else if (target==='logs') logs.value=await $fetch<any[]>('/api/admin/logs')
-  } catch(e:any) { error.value=e.data?.statusMessage || e.message || '后台数据加载失败，请检查登录状态和接口' }
+    if (target === 'resources') {
+      const [r, c] = await Promise.all([
+        $fetch<any[]>('/api/admin/resources', { credentials: 'same-origin' }),
+        $fetch<any[]>('/api/admin/categories', { credentials: 'same-origin' })
+      ])
+      if (requestId !== sectionLoadId.value) return
+      resources.value = r
+      categories.value = c
+    } else if (target === 'categories') {
+      const result = await $fetch<any[]>('/api/admin/categories', { credentials: 'same-origin' })
+      if (requestId === sectionLoadId.value) categories.value = result
+    } else if (target === 'users') {
+      const result = await $fetch<any[]>('/api/admin/users', { credentials: 'same-origin' })
+      if (requestId === sectionLoadId.value) users.value = result
+    } else if (target === 'settings') {
+      const result = await $fetch<any[]>('/api/admin/settings', { credentials: 'same-origin' })
+      if (requestId === sectionLoadId.value) settings.value = result
+    } else if (target === 'logs') {
+      const result = await $fetch<any[]>('/api/admin/logs', { credentials: 'same-origin' })
+      if (requestId === sectionLoadId.value) logs.value = result
+    }
+  } catch (e:any) {
+    if (requestId === sectionLoadId.value) error.value = e.data?.statusMessage || e.message || '后台数据加载失败，请检查登录状态和接口'
+  }
 }
 // Keep panel state and URL synchronized without a full page navigation.
 function normalizeSection(value: unknown): AdminSection {
@@ -60,8 +80,8 @@ onMounted(async () => {
     pending.value = false
   }
 })
-async function edit(item:any) { editing.value=item?.id||null; form.value=item?await $fetch(`/api/admin/resources/${item.id}`):blank() }
-async function save() { error.value=''; notice.value=''; try { if(editing.value) await $fetch(`/api/admin/resources/${editing.value}`,{method:'PUT',body:form.value}); else await $fetch('/api/admin/resources',{method:'POST',body:form.value}); notice.value='资源已保存'; editing.value=null; form.value=blank(); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'保存失败' } }
+async function edit(item:any) { error.value=''; notice.value=''; formOpen.value=true; editing.value=item?.id||null; try { form.value=item?await $fetch(`/api/admin/resources/${item.id}`, { credentials:'same-origin' }):blank() } catch(e:any) { formOpen.value=false; editing.value=null; error.value=e.data?.statusMessage||'资源详情加载失败' } }
+async function save() { error.value=''; notice.value=''; try { if(editing.value) await $fetch(`/api/admin/resources/${editing.value}`,{method:'PUT',body:form.value}); else await $fetch('/api/admin/resources',{method:'POST',body:form.value}); notice.value='资源已保存'; editing.value=null; formOpen.value=false; form.value=blank(); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'保存失败' } }
 async function del(id:string) { if(!confirm('确定删除该资源？此操作不可恢复。'))return; try { await $fetch(`/api/admin/resources/${id}`,{method:'DELETE'}); await loadSection(); await loadStats() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
 async function addCategory() { error.value=''; notice.value=''; try { await $fetch('/api/admin/categories',{method:'POST',body:newCategory.value}); newCategory.value={name:'',slug:'',description:''}; notice.value='分类已添加'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'添加失败' } }
 async function removeCategory(id:string) { if(!confirm('确定删除分类？'))return; try { await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'}); notice.value='分类已删除'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
@@ -90,13 +110,13 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
     <p v-if="notice" class="notice">{{notice}}</p><p v-if="error" class="error">{{error}}</p>
     <section v-if="section==='resources'" class="admin-panel">
       <div class="admin-panel-head"><div><h2>资源管理</h2><p class="muted" style="font-size:12px;margin:6px 0 0">维护资源内容、网盘分享链接与发布状态。</p></div><button class="btn btn-small" @click="edit(null)">＋ 新增资源</button></div>
-      <div v-if="editing!==null || form.title!==''" class="admin-form">
+      <div v-if="formOpen" class="admin-form">
         <h3>{{editing?'编辑资源':'新建资源'}}</h3>
         <div class="admin-form-grid"><label>资源标题<input v-model="form.title" class="field" placeholder="输入资源标题"></label><label>URL Slug<input v-model="form.slug" class="field" placeholder="可留空自动生成"></label><label>简短摘要<input v-model="form.summary" class="field" placeholder="用一句话介绍资源"></label><label>封面图片 URL<input v-model="form.cover_url" class="field" placeholder="封面图片地址"></label></div>
         <label>详细介绍<textarea v-model="form.description" class="field" rows="5" placeholder="填写资源详细说明"></textarea></label>
         <div class="row"><label>上传封面<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" @change="uploadCover"></label><label>资源分类<select v-model="form.category_id" class="field"><option value="">选择分类</option><option v-for="c in categories" :key="c.id" :value="c.id">{{c.name}}</option></select></label><label>发布状态<select v-model="form.status" class="field"><option value="draft">草稿</option><option value="published">发布</option><option value="archived">归档</option></select></label><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" v-model="form.is_featured"> 首页精选</label></div>
         <h3>网盘 / 外部分享链接</h3><div v-for="(l,i) in form.links" :key="i" class="admin-form-grid"><label>分享平台<input v-model="l.platform" class="field" placeholder="如百度网盘 / 夸克网盘"></label><label>分享 URL<input v-model="l.url" class="field" placeholder="分享链接"></label><label>提取码<input v-model="l.access_code" class="field" placeholder="选填"></label><label>备注<input v-model="l.note" class="field" placeholder="链接说明（选填）"></label><button class="btn btn-danger btn-small" @click="form.links.splice(i,1)">删除此链接</button></div>
-        <div class="row"><button class="btn btn-secondary btn-small" @click="form.links.push({platform:'',url:'',access_code:'',note:'',sort_order:form.links.length})">＋ 添加分享链接</button><button class="btn btn-small" @click="save">保存资源</button><button class="btn btn-outline btn-small" @click="editing=null;form=blank()">取消</button></div>
+        <div class="row"><button class="btn btn-secondary btn-small" @click="form.links.push({platform:'',url:'',access_code:'',note:'',sort_order:form.links.length})">＋ 添加分享链接</button><button class="btn btn-small" @click="save">保存资源</button><button class="btn btn-outline btn-small" @click="editing=null;formOpen=false;form=blank()">取消</button></div>
       </div>
       <div class="admin-table-wrap"><table class="table"><thead><tr><th>资源标题</th><th>所属分类</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="r in resources" :key="r.id"><td>{{r.title}}</td><td>{{r.category_name||'—'}}</td><td>{{r.status}}</td><td><button class="btn btn-secondary btn-small" @click="edit(r)">编辑</button> <button class="btn btn-danger btn-small" @click="del(r.id)">删除</button></td></tr><tr v-if="!resources.length"><td colspan="4" class="muted">暂无资源，点击“新增资源”开始添加。</td></tr></tbody></table></div>
     </section>

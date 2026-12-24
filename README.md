@@ -51,7 +51,7 @@ npx wrangler r2 bucket create resource-platform-assets
 - D1 binding：`DB`
 - R2 binding：`BUCKET`
 
-Bucket 名称必须与 `r2_buckets[0].bucket_name` 一致。Workers 名称 `resource-platform` 决定默认 workers.dev 子域名中的项目部分；首次发布时 Cloudflare 可能要求你在控制台启用 workers.dev 域名。
+Bucket 名称必须与 `r2_buckets[0].bucket_name` 一致。Workers 名称 `boyun` 决定默认 workers.dev 子域名中的项目部分；首次发布时 Cloudflare 可能要求你在控制台启用 workers.dev 域名。
 
 ## 三、初始化远程数据库
 
@@ -80,7 +80,7 @@ npm run deploy
 
 部署成功后，Wrangler 会输出网站访问地址，通常为：
 
-`https://resource-platform.<你的 workers.dev 子域名>.workers.dev`
+`https://boyun.<你的 workers.dev 子域名>.workers.dev`
 
 如果你绑定了自己的域名，则使用 Cloudflare 控制台配置的自定义域名。
 
