@@ -1,35 +1,44 @@
 import { db } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const routeKey = String(getRouterParam(event, 'slug') || '').trim()
-
-  if (!routeKey) {
-    throw createError({ statusCode: 400, statusMessage: '资源标识不能为空' })
+  const rawParam = getRouterParam(event, 'slug') || ''
+  if (!rawParam) {
+    throw createError({ statusCode: 400, statusMessage: '缺少资源标识' })
   }
 
-  // 兼容两种详情地址：
-  // 1. /resource/<slug>：正常资源链接
-  // 2. /resource/<id>：兼容旧资源或缺少 slug 的历史卡片
-  // getRouterParam 通常会自动解码；这里额外解码一次以兼容被双重编码的旧链接。
-  let decodedKey = routeKey
+  // Nuxt/H3 会处理常规 URL 解码；额外解码仅用于兼容旧版双重编码链接。
+  let key = rawParam
   try {
-    decodedKey = decodeURIComponent(routeKey)
+    key = decodeURIComponent(rawParam)
   } catch {
-    // 保留原始值，避免非法百分号编码导致详情接口直接 500。
+    // 非法编码时保留原始参数，后续按普通 slug 查询。
+  }
+
+  // 新版资源卡片使用 id-<数据库主键>，不再依赖中文或历史 slug。
+  const isIdRoute = key.startsWith('id-')
+  const lookup = isIdRoute ? key.slice(3) : key
+
+  if (!lookup) {
+    throw createError({ statusCode: 400, statusMessage: '资源标识无效' })
   }
 
   const database = db(event)
-  const resource = await database.prepare(`
-    SELECT
-      r.*,
-      c.name AS category_name,
-      c.slug AS category_slug
-    FROM resources r
-    LEFT JOIN categories c ON c.id = r.category_id
-    WHERE (r.slug = ? OR r.id = ?)
-      AND r.status = 'published'
-    LIMIT 1
-  `).bind(decodedKey, decodedKey).first<any>()
+  const resource = isIdRoute
+    ? await database.prepare(`
+        SELECT r.*, c.name AS category_name, c.slug AS category_slug
+        FROM resources r
+        LEFT JOIN categories c ON c.id = r.category_id
+        WHERE CAST(r.id AS TEXT) = ? AND r.status = 'published'
+        LIMIT 1
+      `).bind(lookup).first<any>()
+    : await database.prepare(`
+        SELECT r.*, c.name AS category_name, c.slug AS category_slug
+        FROM resources r
+        LEFT JOIN categories c ON c.id = r.category_id
+        WHERE (r.slug = ? OR CAST(r.id AS TEXT) = ?)
+          AND r.status = 'published'
+        LIMIT 1
+      `).bind(lookup, lookup).first<any>()
 
   if (!resource) {
     throw createError({
@@ -38,16 +47,16 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // 浏览量更新失败不应阻断详情页展示。
+  // 浏览量统计失败不能影响详情内容返回。
   try {
     await database.prepare(
-      'UPDATE resources SET view_count = view_count + 1 WHERE id = ?'
+      'UPDATE resources SET view_count = COALESCE(view_count, 0) + 1 WHERE id = ?'
     ).bind(resource.id).run()
   } catch {
-    // 忽略浏览量统计异常。
+    // 忽略统计异常。
   }
 
-  const [{ results: links }, { results: tags }] = await Promise.all([
+  const [linkResult, tagResult] = await Promise.all([
     database.prepare(`
       SELECT id, platform, url, access_code, note
       FROM resource_links
@@ -64,7 +73,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     ...resource,
-    links: links || [],
-    tags: tags || []
+    links: linkResult.results || [],
+    tags: tagResult.results || []
   }
 })

@@ -1,13 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ resource: any }>()
-
 const copied = ref(false)
-
-// 优先使用 slug；兼容历史数据中 slug 为空但 id 有效的资源。
-const detailPath = computed(() => {
-  const key = props.resource?.slug || props.resource?.id
-  return key ? `/resource/${encodeURIComponent(String(key))}` : '/library'
-})
 
 const firstLink = computed(() =>
   Array.isArray(props.resource?.links)
@@ -20,9 +13,17 @@ const dateText = computed(() => {
   return value ? String(value).slice(0, 10) : ''
 })
 
+// 详情页统一使用数据库主键，避免把“百度网盘”等中文平台名称
+// 或不规范的历史 slug 当作资源标识传入详情 API。
+const detailPath = computed(() => {
+  const id = props.resource?.id
+  return id !== undefined && id !== null && String(id).length
+    ? `/resource/id-${encodeURIComponent(String(id))}`
+    : '/library'
+})
+
 async function copyLink() {
   if (!firstLink.value?.url || !import.meta.client) return
-
   try {
     await navigator.clipboard.writeText(String(firstLink.value.url))
     copied.value = true
