@@ -281,45 +281,16 @@ button { cursor: pointer; }
   .resource-text-actions > button { font-size: 12px; }
 }
 
-/* V2.0.5: keep the site footer fixed at the bottom of the viewport. */
+/* V2.0.7: themed footer stays in normal document flow (not fixed). */
 .site-footer {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 25;
-  margin-top: 0;
-  background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 -5px 20px rgba(24, 58, 51, 0.045);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-/* Reserve space only on pages that actually render SiteFooter, so page content
-   remains reachable and is not hidden behind the fixed footer. */
-body:has(.site-footer) {
-  padding-bottom: 92px;
-}
-
-@media (max-width: 680px) {
-  body:has(.site-footer) {
-    padding-bottom: 110px;
-  }
-}
-
-/* V2.0.6: resource-hub themed fixed footer. */
-.site-footer {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 25;
+  position: relative;
+  width: 100%;
   isolation: isolate;
   overflow: hidden;
-  margin-top: 0;
+  margin-top: 34px;
   border-top: 1px solid rgba(133, 204, 177, .2);
   background: linear-gradient(105deg, #102d2d 0%, #123a36 52%, #102d31 100%);
-  box-shadow: 0 -8px 28px rgba(13, 43, 39, .13);
+  box-shadow: none;
   color: #e7f5ef;
 }
 .site-footer::before {
@@ -395,8 +366,6 @@ body:has(.site-footer) {
 .footer-glow-one { top: -125px; right: 12%; box-shadow: 0 0 0 22px rgba(101, 208, 169, .025), 0 0 0 45px rgba(101, 208, 169, .02); }
 .footer-glow-two { bottom: -145px; left: 18%; width: 190px; height: 190px; }
 
-/* Keep page content clear of the fixed footer. */
-body:has(.site-footer) { padding-bottom: 96px; }
 @media (max-width: 760px) {
   .footer-inner {
     grid-template-columns: 1fr auto;
@@ -423,7 +392,6 @@ body:has(.site-footer) { padding-bottom: 96px; }
   .footer-meta { gap: 4px; }
   .footer-copyright { font-size: 9px; }
   .footer-legal { max-width: 112px; font-size: 8px; line-height: 1.4; }
-  body:has(.site-footer) { padding-bottom: 114px; }
 }
 @media (max-width: 360px) {
   .footer-theme { gap: 7px; }
