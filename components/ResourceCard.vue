@@ -92,22 +92,6 @@ async function copyLink() {
       </p>
 
       <div class="resource-card-bottom resource-text-actions">
-        <a
-          v-if="firstLink"
-          class="resource-action-primary"
-          :href="firstLink.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          @click.stop
-        >打开{{ firstLink.platform || '分享链接' }} ↗</a>
-
-        <button
-          v-if="firstLink"
-          type="button"
-          class="resource-action-button"
-          @click.stop="copyLink"
-        >{{ copied ? '已复制' : '复制链接' }}</button>
-
         <button
           type="button"
           class="resource-action-button favorite-toggle"
@@ -118,6 +102,22 @@ async function copyLink() {
           :title="isFavorited ? '点击取消收藏' : '点击收藏到我的收藏'"
           @click.stop="toggleFavorite"
         >{{ favoriteLoading ? '处理中…' : (isFavorited ? '♥ 已收藏' : '♡ 收藏') }}</button>
+
+        <button
+          v-if="firstLink"
+          type="button"
+          class="resource-action-button"
+          @click.stop="copyLink"
+        >{{ copied ? '已复制' : '复制链接' }}</button>
+
+        <a
+          v-if="firstLink"
+          class="resource-action-primary"
+          :href="firstLink.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          @click.stop
+        >打开{{ firstLink.platform || '分享链接' }} ↗</a>
 
         <NuxtLink
           class="resource-action-button"

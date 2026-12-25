@@ -248,3 +248,35 @@ button { cursor: pointer; }
 .resource-text-actions .favorite-toggle:disabled { cursor: wait; opacity: .6; }
 .resource-text-actions .favorite-toggle:focus-visible { outline: 2px solid #55aa92; outline-offset: 2px; }
 .resource-favorite-error { margin: 8px 0 0 !important; color: #bd4d47 !important; font-size: 11px !important; line-height: 1.5; }
+
+
+/* V2.0.3: keep favorite, copy, open and detail actions on one horizontal row. */
+.resource-text-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.resource-text-actions::-webkit-scrollbar { display: none; }
+.resource-text-actions > a,
+.resource-text-actions > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  white-space: nowrap;
+}
+.resource-text-actions .favorite-toggle { padding-inline: 9px; }
+@media (max-width: 680px) {
+  .resource-text-actions { gap: 10px; padding-top: 17px; }
+  .resource-text-actions > a,
+  .resource-text-actions > button { font-size: 12px; }
+}
