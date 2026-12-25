@@ -156,7 +156,26 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
         <div class="row"><button class="btn btn-small" @click="saveHiddenPage">保存页面</button><button class="btn btn-outline btn-small" @click="resetHiddenForm">取消</button></div>
         <p class="muted" style="font-size:11px;margin:0">密码使用 bcrypt 哈希保存，不会在列表或页面接口中返回明文。修改密码后，原访问会话立即失效。</p>
       </div>
-      <div v-if="hiddenPages.length" class="admin-resource-list"><article v-for="item in hiddenPages" :key="item.id" class="admin-resource-card"><div class="admin-resource-card-main"><div class="admin-resource-meta"><span class="category-label">{{ item.status === 'published' ? '已发布' : '草稿' }}</span><time>{{ String(item.updated_at || item.created_at || '').slice(0,10) }}</time></div><h3>{{ item.title }}</h3><p>访问地址：/hidden/{{ item.slug }}</p></div><div class="admin-resource-actions"><button class="btn btn-secondary btn-small" @click="copyHiddenUrl(item.slug)">复制地址</button><button class="btn btn-secondary btn-small" @click="editHiddenPage(item)">编辑</button><button class="btn btn-danger btn-small" @click="deleteHiddenPage(item.id)">删除</button></div></article></div>
+      <div v-if="hiddenPages.length" class="resource-grid admin-hidden-grid">
+        <article v-for="item in hiddenPages" :key="item.id" class="resource-card resource-text-card admin-hidden-card">
+          <div class="resource-card-body">
+            <div class="resource-card-meta">
+              <span class="category-label">独立密码保护</span>
+              <div class="resource-meta-right">
+                <span class="admin-hidden-status" :class="item.status === 'published' ? 'is-published' : 'is-draft'">{{ item.status === 'published' ? '已发布' : '草稿' }}</span>
+                <time>{{ String(item.updated_at || item.created_at || '').slice(0,10) }}</time>
+              </div>
+            </div>
+            <h3 class="resource-text-title">{{ item.title }}</h3>
+            <p class="resource-text-summary">访问路径：/hidden/{{ item.slug }}。该页面需要输入独立密码后才能查看。</p>
+            <div class="resource-card-bottom resource-text-actions admin-hidden-actions">
+              <button type="button" class="resource-action-primary" @click="copyHiddenUrl(item.slug)">复制地址</button>
+              <button type="button" class="resource-action-button" @click="editHiddenPage(item)">编辑</button>
+              <button type="button" class="resource-action-button is-danger" @click="deleteHiddenPage(item.id)">删除</button>
+            </div>
+          </div>
+        </article>
+      </div>
       <div v-else-if="!hiddenFormOpen" class="admin-resource-empty">暂未创建隐藏页面，点击“新建隐藏页面”开始创建。</div>
     </section>
   </div></main>
@@ -165,4 +184,16 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
 </template>
 <style scoped>
 .admin-setting { display:grid; gap:7px; max-width:760px; margin:16px 0; color:#63777b; font-size:12px; font-weight:700; }
+.admin-hidden-grid { margin-top:18px; }
+.admin-hidden-card { min-height:250px; }
+.admin-hidden-status { font-size:11px; font-weight:750; }
+.admin-hidden-status.is-published { color:#23816f; }
+.admin-hidden-status.is-draft { color:#a66a20; }
+.admin-hidden-actions { gap:16px; }
+.admin-hidden-actions .is-danger { color:#c45b5b; }
+.admin-hidden-actions .is-danger:hover { color:#a83e3e; }
+@media (max-width:680px) {
+  .admin-hidden-card { min-height:225px; }
+  .admin-hidden-actions { gap:14px; }
+}
 </style>
