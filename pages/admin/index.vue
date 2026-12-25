@@ -1,16 +1,19 @@
 <script setup lang="ts">
-type AdminSection = 'resources' | 'categories' | 'users' | 'settings' | 'logs'
+type AdminSection = 'resources' | 'categories' | 'users' | 'settings' | 'logs' | 'hidden-pages'
 const route = useRoute(), router = useRouter()
-const validSections: AdminSection[] = ['resources', 'categories', 'users', 'settings', 'logs']
+const validSections: AdminSection[] = ['resources', 'categories', 'users', 'settings', 'logs', 'hidden-pages']
 const requestedSection = typeof route.query.section === 'string' ? route.query.section : ''
 const section = ref<AdminSection>(validSections.includes(requestedSection as AdminSection) ? requestedSection as AdminSection : 'resources')
 const me = ref<any>(null), stats = ref<any>(null), pending = ref(true)
-const resources = ref<any[]>([]), categories = ref<any[]>([]), users = ref<any[]>([]), settings = ref<any[]>([]), logs = ref<any[]>([])
+const resources = ref<any[]>([]), categories = ref<any[]>([]), users = ref<any[]>([]), settings = ref<any[]>([]), logs = ref<any[]>([]), hiddenPages = ref<any[]>([])
 const editing = ref<any>(null), formOpen = ref(false), notice = ref(''), error = ref('')
 const sectionLoadId = ref(0)
 const blank = () => ({ title:'', slug:'', summary:'', description:'', cover_url:'', category_id:'', status:'draft', is_featured:false, links:[] })
 const form = ref<any>(blank())
 const newCategory = ref({ name:'', slug:'', description:'' })
+const hiddenFormOpen = ref(false), hiddenEditing = ref<string | null>(null)
+const hiddenForm = ref({ title:'', slug:'', content:'', password:'', status:'published' })
+function resetHiddenForm() { hiddenForm.value = { title:'', slug:'', content:'', password:'', status:'published' }; hiddenEditing.value = null; hiddenFormOpen.value = false }
 
 async function verifyAdmin() {
   try {
@@ -48,6 +51,9 @@ async function loadSection(target:AdminSection=section.value) {
     } else if (target === 'logs') {
       const result = await $fetch<any[]>('/api/admin/logs', { credentials: 'same-origin' })
       if (requestId === sectionLoadId.value) logs.value = result
+    } else if (target === 'hidden-pages') {
+      const result = await $fetch<any[]>('/api/admin/hidden-pages', { credentials: 'same-origin' })
+      if (requestId === sectionLoadId.value) hiddenPages.value = result
     }
   } catch (e:any) {
     if (requestId === sectionLoadId.value) error.value = e.data?.statusMessage || e.message || '后台数据加载失败，请检查登录状态和接口'
@@ -87,6 +93,10 @@ async function addCategory() { error.value=''; notice.value=''; try { await $fet
 async function removeCategory(id:string) { if(!confirm('确定删除分类？'))return; try { await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'}); notice.value='分类已删除'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
 async function changeUser(u:any) { error.value=''; notice.value=''; try { await $fetch(`/api/admin/users/${u.id}`,{method:'PUT',body:{role:u.role,status:u.status}}); notice.value='用户信息已更新' } catch(e:any) { error.value=e.data?.statusMessage||'用户更新失败' } }
 async function saveSettings() { error.value=''; notice.value=''; try { const obj=Object.fromEntries(settings.value.map(x=>[x.key,x.value])); await $fetch('/api/admin/settings',{method:'PUT',body:obj}); notice.value='设置已保存' } catch(e:any) { error.value=e.data?.statusMessage||'设置保存失败' } }
+async function editHiddenPage(item:any = null) { error.value=''; notice.value=''; hiddenFormOpen.value=true; hiddenEditing.value=item?.id || null; hiddenForm.value=item ? { title:item.title, slug:item.slug, content:item.content, password:'', status:item.status } : { title:'', slug:'', content:'', password:'', status:'published' } }
+async function saveHiddenPage() { error.value=''; notice.value=''; try { if(hiddenEditing.value) await $fetch(`/api/admin/hidden-pages/${hiddenEditing.value}`, { method:'PUT', body:hiddenForm.value }); else await $fetch('/api/admin/hidden-pages', { method:'POST', body:hiddenForm.value }); notice.value='隐藏页面已保存'; resetHiddenForm(); await loadSection('hidden-pages') } catch(e:any) { error.value=e.data?.statusMessage || '隐藏页面保存失败' } }
+async function deleteHiddenPage(id:string) { if(!confirm('确定删除该隐藏页面？已创建的访问会话也会失效。')) return; try { await $fetch(`/api/admin/hidden-pages/${id}`, { method:'DELETE' }); notice.value='隐藏页面已删除'; await loadSection('hidden-pages') } catch(e:any) { error.value=e.data?.statusMessage || '删除失败' } }
+function copyHiddenUrl(slug:string) { const url = `${window.location.origin}/hidden/${encodeURIComponent(slug)}`; navigator.clipboard.writeText(url).then(() => notice.value='访问地址已复制').catch(() => error.value='复制失败，请手动复制地址') }
 async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'}) } finally { window.location.assign('/admin/login') } }
 </script>
 <template>
@@ -101,6 +111,7 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
     <button type="button" class="admin-nav-link admin-nav-button" :class="{ active: section === 'users' }" :aria-current="section === 'users' ? 'page' : undefined" @click="selectSection('users')"><span class="admin-nav-icon">♙</span>用户管理</button>
     <button type="button" class="admin-nav-link admin-nav-button" :class="{ active: section === 'settings' }" :aria-current="section === 'settings' ? 'page' : undefined" @click="selectSection('settings')"><span class="admin-nav-icon">⚙</span>站点设置</button>
     <button type="button" class="admin-nav-link admin-nav-button" :class="{ active: section === 'logs' }" :aria-current="section === 'logs' ? 'page' : undefined" @click="selectSection('logs')"><span class="admin-nav-icon">◷</span>操作日志</button>
+    <button type="button" class="admin-nav-link admin-nav-button" :class="{ active: section === 'hidden-pages' }" :aria-current="section === 'hidden-pages' ? 'page' : undefined" @click="selectSection('hidden-pages')"><span class="admin-nav-icon">♙</span>隐藏页面</button>
     <div class="admin-side-bottom"><a href="/" target="_blank"><span class="admin-nav-icon">↗</span>访问前台</a><a href="#" @click.prevent="logout"><span class="admin-nav-icon">⇥</span>退出登录</a></div>
   </aside>
   <main class="admin-main"><div class="admin-content">
@@ -134,6 +145,20 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
     <section v-else-if="section==='users'" class="admin-panel"><div class="admin-panel-head"><h2>用户管理</h2></div><div class="admin-table-wrap"><table class="table"><thead><tr><th>用户</th><th>邮箱</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="u in users" :key="u.id"><td>{{u.username}}</td><td>{{u.email}}</td><td><select v-model="u.role" class="field"><option value="user">普通用户</option><option value="admin">管理员</option></select></td><td><select v-model="u.status" class="field"><option value="active">正常</option><option value="disabled">禁用</option></select></td><td><button class="btn btn-secondary btn-small" @click="changeUser(u)">保存</button></td></tr></tbody></table></div></section>
     <section v-else-if="section==='settings'" class="admin-panel"><div class="admin-panel-head"><h2>站点设置</h2></div><div v-for="s in settings" :key="s.key" class="admin-setting"><label>{{s.key}}</label><textarea v-model="s.value" class="field" rows="2"></textarea></div><button class="btn" @click="saveSettings">保存设置</button></section>
     <section v-else-if="section==='logs'" class="admin-panel"><div class="admin-panel-head"><h2>操作日志</h2><span class="muted" style="font-size:12px">最近 200 条记录</span></div><div class="admin-table-wrap"><table class="table"><thead><tr><th>时间</th><th>管理员</th><th>动作</th><th>详情</th><th>IP</th></tr></thead><tbody><tr v-for="l in logs" :key="l.id"><td>{{l.created_at}}</td><td>{{l.username}}</td><td>{{l.action}}</td><td>{{l.detail}}</td><td>{{l.ip}}</td></tr></tbody></table></div></section>
+    <section v-else-if="section==='hidden-pages'" class="admin-panel">
+      <div class="admin-panel-head"><div><h2>隐藏页面管理</h2><p class="muted" style="font-size:12px;margin:6px 0 0">创建独立密码保护页面。页面不加入公开导航，访问者需输入密码。</p></div><button class="btn btn-small" @click="editHiddenPage()">＋ 新建隐藏页面</button></div>
+      <div v-if="hiddenFormOpen" class="admin-form">
+        <h3>{{ hiddenEditing ? '编辑隐藏页面' : '新建隐藏页面' }}</h3>
+        <div class="admin-form-grid"><label>页面名称<input v-model="hiddenForm.title" class="field" maxlength="120" placeholder="例如：会员专属资料"></label><label>访问路径（slug）<input v-model="hiddenForm.slug" class="field" maxlength="80" placeholder="例如：member-zone"></label></div>
+        <label>页面内容<textarea v-model="hiddenForm.content" class="field" rows="9" maxlength="100000" placeholder="填写页面内容，支持纯文本和换行"></textarea></label>
+        <label>独立访问密码<input v-model="hiddenForm.password" class="field" type="password" maxlength="72" :placeholder="hiddenEditing ? '留空表示不修改当前密码' : '至少 10 位，建议使用高强度独立密码'" :required="!hiddenEditing" autocomplete="new-password"></label>
+        <label>页面状态<select v-model="hiddenForm.status" class="field"><option value="published">已发布（可通过密码访问）</option><option value="draft">草稿（外部不可访问）</option></select></label>
+        <div class="row"><button class="btn btn-small" @click="saveHiddenPage">保存页面</button><button class="btn btn-outline btn-small" @click="resetHiddenForm">取消</button></div>
+        <p class="muted" style="font-size:11px;margin:0">密码使用 bcrypt 哈希保存，不会在列表或页面接口中返回明文。修改密码后，原访问会话立即失效。</p>
+      </div>
+      <div v-if="hiddenPages.length" class="admin-resource-list"><article v-for="item in hiddenPages" :key="item.id" class="admin-resource-card"><div class="admin-resource-card-main"><div class="admin-resource-meta"><span class="category-label">{{ item.status === 'published' ? '已发布' : '草稿' }}</span><time>{{ String(item.updated_at || item.created_at || '').slice(0,10) }}</time></div><h3>{{ item.title }}</h3><p>访问地址：/hidden/{{ item.slug }}</p></div><div class="admin-resource-actions"><button class="btn btn-secondary btn-small" @click="copyHiddenUrl(item.slug)">复制地址</button><button class="btn btn-secondary btn-small" @click="editHiddenPage(item)">编辑</button><button class="btn btn-danger btn-small" @click="deleteHiddenPage(item.id)">删除</button></div></article></div>
+      <div v-else-if="!hiddenFormOpen" class="admin-resource-empty">暂未创建隐藏页面，点击“新建隐藏页面”开始创建。</div>
+    </section>
   </div></main>
 </div>
 <div v-else class="container page">正在跳转到管理员登录页…</div>
