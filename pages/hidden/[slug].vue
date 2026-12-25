@@ -10,6 +10,12 @@ const unlocking = ref(false)
 const unlocked = ref(false)
 const error = ref('')
 
+function resourceDetailPath(resource: any) {
+  const resourceId = resource?.id
+  if (resourceId === undefined || resourceId === null || String(resourceId).trim() === '') return ''
+  return `/hidden/${encodeURIComponent(slug.value)}/resource/${encodeURIComponent(String(resourceId))}`
+}
+
 async function loadPage() {
   pending.value = true
   error.value = ''
@@ -81,9 +87,10 @@ onMounted(loadPage)
                 <div class="resource-card-meta"><span class="category-label">{{ resource.category_name || '专属资源' }}</span><div class="resource-meta-right"><time>{{ String(resource.created_at || '').slice(0,10) }}</time><span v-if="resource.is_featured" class="resource-featured-label">精选</span></div></div>
                 <h3 class="resource-text-title">{{ resource.title }}</h3>
                 <p class="resource-text-summary">{{ resource.summary || '查看下方资源介绍与分享链接。' }}</p>
-                <p v-if="resource.description" class="hidden-resource-description">{{ resource.description }}</p>
-                <div v-if="resource.links?.length" class="hidden-resource-links"><div v-for="(link, index) in resource.links" :key="link.id || index" class="hidden-resource-link"><div><strong>{{ link.platform || '分享链接' }}</strong><span v-if="link.note">{{ link.note }}</span><small v-if="link.access_code">提取码：{{ link.access_code }}</small></div><a :href="link.url" target="_blank" rel="noopener noreferrer">打开链接 ↗</a></div></div>
-                <div v-else class="hidden-resource-no-link">暂无可用分享链接</div>
+                <div class="hidden-resource-actions">
+                  <NuxtLink v-if="resourceDetailPath(resource)" :to="resourceDetailPath(resource)" class="hidden-resource-detail-button">资源详情</NuxtLink>
+                  <span v-else class="hidden-resource-id-warning">资源标识缺失，暂无法查看详情</span>
+                </div>
               </div>
             </article>
           </div>
@@ -109,7 +116,7 @@ onMounted(loadPage)
 .hidden-resource-cover{height:160px;overflow:hidden;background:#edf3ef}
 .hidden-resource-cover img{width:100%;height:100%;object-fit:cover}
 .hidden-resource-card .resource-card-body{padding:20px}
-.hidden-resource-description{margin:12px 0 0;color:#61766f;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden-resource-actions{display:flex;justify-content:flex-end;margin-top:16px}.hidden-resource-detail-button{display:inline-flex;align-items:center;justify-content:center;padding:9px 16px;border:1px solid #cfe5da;border-radius:9px;background:#eff8f3;color:#137663;font-size:12px;font-weight:750;text-decoration:none;transition:background .2s,border-color .2s}.hidden-resource-detail-button:hover{background:#e2f3e9;border-color:#a9d5c2}.hidden-resource-id-warning{color:#b7791f;font-size:11px}
 .hidden-resource-links{display:grid;gap:9px;margin-top:16px}
 .hidden-resource-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #e4ede8;border-radius:11px;background:#fbfdfc}
 .hidden-resource-link>div{display:grid;gap:3px;min-width:0}
