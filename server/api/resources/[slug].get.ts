@@ -1,17 +1,24 @@
 import { db } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const rawParam = getRouterParam(event, 'slug') || ''
+  // H3 通常会先解码动态路由参数。若某些旧链接仍以百分号编码形式
+  // 到达 Worker，则从 URL 最后一段兜底读取并安全解码，避免空参数误报 400。
+  const routeParam = getRouterParam(event, 'slug') || ''
+  const pathParam = getRequestURL(event).pathname.split('/').filter(Boolean).pop() || ''
+  const rawParam = routeParam || pathParam
   if (!rawParam) {
     throw createError({ statusCode: 400, statusMessage: '缺少资源标识' })
   }
 
-  // Nuxt/H3 会处理常规 URL 解码；额外解码仅用于兼容旧版双重编码链接。
   let key = rawParam
-  try {
-    key = decodeURIComponent(rawParam)
-  } catch {
-    // 非法编码时保留原始参数，后续按普通 slug 查询。
+  for (let attempt = 0; attempt < 2 && /%[0-9a-f]{2}/i.test(key); attempt++) {
+    try {
+      const decoded = decodeURIComponent(key)
+      if (decoded === key) break
+      key = decoded
+    } catch {
+      break
+    }
   }
 
   // 新版资源卡片使用 id-<数据库主键>，不再依赖中文或历史 slug。

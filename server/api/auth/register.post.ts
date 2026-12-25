@@ -36,8 +36,8 @@ export default defineEventHandler(async (event) => {
   try {
     await db(event).prepare(`
       INSERT INTO users (
-        id, email, username, password_hash
-      ) VALUES (?, ?, ?, ?)
+        id, email, username, password_hash, role, status
+      ) VALUES (?, ?, ?, ?, 'user', 'active')
     `).bind(
       id,
       email,

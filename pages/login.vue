@@ -16,7 +16,7 @@ async function submit() {
       <form class="auth-form" @submit.prevent="submit">
         <label v-if="mode==='register'" class="form-label">用户名</label><input v-if="mode==='register'" v-model="username" class="field" placeholder="请输入用户名" required>
         <label class="form-label">邮箱地址</label><input v-model="email" class="field" type="email" placeholder="name@example.com" autocomplete="email" required>
-        <label class="form-label">登录密码</label><input v-model="password" class="field" type="password" placeholder="至少 10 位密码" :minlength="10" autocomplete="current-password" required>
+        <label class="form-label">登录密码</label><input v-model="password" class="field" type="password" placeholder="至少 10 位密码" :minlength="10" :autocomplete="mode === 'register' ? 'new-password' : 'current-password'" required>
         <p v-if="error" class="error">{{ error }}</p><button class="btn" type="submit" :disabled="loading">{{ loading ? '请稍候…' : (mode==='login' ? '登录资源集 →' : '注册并登录 →') }}</button>
       </form><p class="auth-hint">请使用安全且独立的密码。账号信息仅用于本站登录与收藏功能。</p>
     </div></main>

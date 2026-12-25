@@ -107,11 +107,11 @@ onBeforeUnmount(() => {
       <div v-else-if="items.length" class="stack">
         <div v-for="resource in items" :key="resource.id" class="favorite-row">
           <div>
-            <NuxtLink :to="`/resource/${resource.slug}`" class="favorite-title">{{ resource.title }}</NuxtLink>
+            <NuxtLink :to="`/resource/id-${encodeURIComponent(String(resource.id))}`" class="favorite-title">{{ resource.title }}</NuxtLink>
             <p>{{ resource.summary }}</p>
           </div>
           <div class="row">
-            <NuxtLink :to="`/resource/${resource.slug}`" class="text-link">查看资源 →</NuxtLink>
+            <NuxtLink :to="`/resource/id-${encodeURIComponent(String(resource.id))}`" class="text-link">查看资源 →</NuxtLink>
             <button
               type="button"
               class="btn btn-danger btn-small"
