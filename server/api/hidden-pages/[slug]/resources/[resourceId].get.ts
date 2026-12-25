@@ -1,5 +1,5 @@
-import { getHiddenPage, requireHiddenPageSession } from '../../../../utils/hidden-pages'
-import { db } from '../../../../utils/db'
+import { getHiddenPage, requireHiddenPageSession } from '../../../../../utils/hidden-pages'
+import { db } from '../../../../../utils/db'
 
 export default defineEventHandler(async (event) => {
   const pageSlug = getRouterParam(event, 'slug') || ''
