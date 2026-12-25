@@ -5,6 +5,7 @@ const menuOpen = ref(false)
 const userMenuRoot = ref<HTMLElement | null>(null)
 const loggingOut = ref(false)
 const logoutError = ref('')
+const isAdmin = computed(() => auth.value?.user?.role === 'admin')
 
 async function refreshAuth() {
   try {
@@ -94,8 +95,15 @@ onBeforeUnmount(() => {
             <div class="user-dropdown-heading">
               <strong>{{ auth.user.username }}</strong>
               <small>{{ auth.user.email }}</small>
+              <span class="user-account-role">{{ isAdmin ? '管理员账户' : '普通用户账户' }}</span>
             </div>
             <NuxtLink to="/favorites" role="menuitem" @click="closeUserMenu">♡ 我的收藏</NuxtLink>
+            <NuxtLink
+              v-if="isAdmin"
+              to="/admin"
+              role="menuitem"
+              @click="closeUserMenu"
+            >▦ 进入后台管理</NuxtLink>
             <button type="button" role="menuitem" :disabled="loggingOut" @click="logout">
               {{ loggingOut ? '正在退出…' : '↪ 退出登录' }}
             </button>
@@ -103,12 +111,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <NuxtLink v-else to="/login" class="btn btn-small btn-outline">登录 / 注册</NuxtLink>
-        <NuxtLink
-          v-if="!auth?.user || auth.user.role === 'admin'"
-          to="/admin/login"
-          class="admin-entry"
-          title="管理后台"
-        >进入后台 <span>↗</span></NuxtLink>
       </div>
     </div>
   </header>
@@ -126,6 +128,7 @@ onBeforeUnmount(() => {
 .user-dropdown-heading { display: grid; gap: 4px; padding: 10px 11px 12px; border-bottom: 1px solid #edf2ef; }
 .user-dropdown-heading strong { color: #263e42; font-size: 13px; }
 .user-dropdown-heading small { overflow: hidden; color: #8a9999; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.user-account-role { width: fit-content; margin-top: 2px; padding: 3px 7px; border-radius: 5px; color: #6f8580; background: #f0f5f2; font-size: 10px; }
 .user-dropdown > a,
 .user-dropdown > button { display: flex; width: 100%; min-height: 39px; align-items: center; padding: 0 11px; border: 0; border-radius: 8px; color: #52676b; background: transparent; font-size: 12px; text-align: left; text-decoration: none; }
 .user-dropdown > a { margin-top: 6px; }
@@ -139,12 +142,10 @@ onBeforeUnmount(() => {
   .site-header-fixed-nav .main-nav { order: 3; width: 100%; height: 38px; justify-content: center; gap: clamp(18px, 7vw, 34px); }
   .site-header-fixed-nav .main-nav a:first-child { display: inline-flex; }
   .site-header-fixed-nav .header-actions { margin-left: auto; }
-  .site-header-fixed-nav .admin-entry { display: inline-flex; }
   .user-chip-name { display: none; }
   .user-dropdown { right: -6px; }
 }
 @media (max-width: 390px) {
-  .site-header-fixed-nav .admin-entry { font-size: 11px; }
   .site-header-fixed-nav .main-nav { gap: 20px; font-size: 12px; }
 }
 </style>

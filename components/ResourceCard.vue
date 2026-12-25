@@ -1,6 +1,47 @@
 <script setup lang="ts">
 const props = defineProps<{ resource: any }>()
 const copied = ref(false)
+const isFavorited = ref(Boolean(props.resource?.is_favorited))
+const favoriteLoading = ref(false)
+const favoriteError = ref('')
+const route = useRoute()
+
+watch(() => props.resource?.is_favorited, value => {
+  isFavorited.value = Boolean(value)
+})
+
+async function toggleFavorite() {
+  const resourceId = props.resource?.id
+  if (!resourceId || favoriteLoading.value) return
+
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  try {
+    if (isFavorited.value) {
+      await $fetch(`/api/favorites/${encodeURIComponent(String(resourceId))}`, {
+        method: 'DELETE',
+        credentials: 'same-origin'
+      })
+      isFavorited.value = false
+    } else {
+      await $fetch('/api/favorites', {
+        method: 'POST',
+        body: { resourceId: String(resourceId) },
+        credentials: 'same-origin'
+      })
+      isFavorited.value = true
+    }
+  } catch (error: any) {
+    const status = Number(error?.statusCode || error?.status || error?.response?.status)
+    if (status === 401) {
+      await navigateTo({ path: '/login', query: { redirect: route.fullPath } })
+      return
+    }
+    favoriteError.value = error?.data?.statusMessage || (isFavorited.value ? '取消收藏失败，请重试' : '收藏失败，请重试')
+  } finally {
+    favoriteLoading.value = false
+  }
+}
 
 const firstLink = computed(() =>
   Array.isArray(props.resource?.links)
@@ -67,12 +108,24 @@ async function copyLink() {
           @click.stop="copyLink"
         >{{ copied ? '已复制' : '复制链接' }}</button>
 
+        <button
+          type="button"
+          class="resource-action-button favorite-toggle"
+          :class="{ 'is-favorited': isFavorited }"
+          :disabled="favoriteLoading || !resource?.id"
+          :aria-pressed="isFavorited"
+          :aria-label="isFavorited ? '取消收藏' : '收藏资源'"
+          :title="isFavorited ? '点击取消收藏' : '点击收藏到我的收藏'"
+          @click.stop="toggleFavorite"
+        >{{ favoriteLoading ? '处理中…' : (isFavorited ? '♥ 已收藏' : '♡ 收藏') }}</button>
+
         <NuxtLink
           class="resource-action-button"
           :to="detailPath"
           @click.stop
         >查看详情</NuxtLink>
       </div>
+      <p v-if="favoriteError" class="resource-favorite-error" role="alert">{{ favoriteError }}</p>
     </div>
   </article>
 </template>
