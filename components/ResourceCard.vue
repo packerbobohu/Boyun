@@ -123,7 +123,7 @@ async function copyLink() {
           class="resource-action-button"
           :to="detailPath"
           @click.stop
-        >查看详情</NuxtLink>
+        >详情</NuxtLink>
       </div>
       <p v-if="favoriteError" class="resource-favorite-error" role="alert">{{ favoriteError }}</p>
     </div>
