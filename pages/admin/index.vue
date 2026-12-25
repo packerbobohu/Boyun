@@ -13,7 +13,11 @@ const form = ref<any>(blank())
 const newCategory = ref({ name:'', slug:'', description:'' })
 const hiddenFormOpen = ref(false), hiddenEditing = ref<string | null>(null)
 const hiddenForm = ref({ title:'', slug:'', content:'', password:'', status:'published' })
-function resetHiddenForm() { hiddenForm.value = { title:'', slug:'', content:'', password:'', status:'published' }; hiddenEditing.value = null; hiddenFormOpen.value = false }
+const hiddenResourceItems = ref<any[]>([])
+const hiddenResourceBlank = () => ({ title:'', slug:'', summary:'', description:'', cover_url:'', category_id:'', status:'published', is_featured:false, links:[] as any[] })
+function resetHiddenForm() { hiddenForm.value = { title:'', slug:'', content:'', password:'', status:'published' }; hiddenResourceItems.value = []; hiddenEditing.value = null; hiddenFormOpen.value = false }
+function addHiddenResource() { hiddenResourceItems.value.push(hiddenResourceBlank()) }
+function removeHiddenResource(index:number) { hiddenResourceItems.value.splice(index, 1) }
 
 async function verifyAdmin() {
   try {
@@ -52,8 +56,11 @@ async function loadSection(target:AdminSection=section.value) {
       const result = await $fetch<any[]>('/api/admin/logs', { credentials: 'same-origin' })
       if (requestId === sectionLoadId.value) logs.value = result
     } else if (target === 'hidden-pages') {
-      const result = await $fetch<any[]>('/api/admin/hidden-pages', { credentials: 'same-origin' })
-      if (requestId === sectionLoadId.value) hiddenPages.value = result
+      const [result, categoryResult] = await Promise.all([
+        $fetch<any[]>('/api/admin/hidden-pages', { credentials: 'same-origin' }),
+        $fetch<any[]>('/api/admin/categories', { credentials: 'same-origin' })
+      ])
+      if (requestId === sectionLoadId.value) { hiddenPages.value = result; categories.value = categoryResult }
     }
   } catch (e:any) {
     if (requestId === sectionLoadId.value) error.value = e.data?.statusMessage || e.message || '后台数据加载失败，请检查登录状态和接口'
@@ -93,9 +100,51 @@ async function addCategory() { error.value=''; notice.value=''; try { await $fet
 async function removeCategory(id:string) { if(!confirm('确定删除分类？'))return; try { await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'}); notice.value='分类已删除'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
 async function changeUser(u:any) { error.value=''; notice.value=''; try { await $fetch(`/api/admin/users/${u.id}`,{method:'PUT',body:{role:u.role,status:u.status}}); notice.value='用户信息已更新' } catch(e:any) { error.value=e.data?.statusMessage||'用户更新失败' } }
 async function saveSettings() { error.value=''; notice.value=''; try { const obj=Object.fromEntries(settings.value.map(x=>[x.key,x.value])); await $fetch('/api/admin/settings',{method:'PUT',body:obj}); notice.value='设置已保存' } catch(e:any) { error.value=e.data?.statusMessage||'设置保存失败' } }
-async function editHiddenPage(item:any = null) { error.value=''; notice.value=''; hiddenFormOpen.value=true; hiddenEditing.value=item?.id || null; hiddenForm.value=item ? { title:item.title, slug:item.slug, content:item.content, password:'', status:item.status } : { title:'', slug:'', content:'', password:'', status:'published' } }
-async function saveHiddenPage() { error.value=''; notice.value=''; try { if(hiddenEditing.value) await $fetch(`/api/admin/hidden-pages/${hiddenEditing.value}`, { method:'PUT', body:hiddenForm.value }); else await $fetch('/api/admin/hidden-pages', { method:'POST', body:hiddenForm.value }); notice.value='隐藏页面已保存'; resetHiddenForm(); await loadSection('hidden-pages') } catch(e:any) { error.value=e.data?.statusMessage || '隐藏页面保存失败' } }
-async function deleteHiddenPage(id:string) { if(!confirm('确定删除该隐藏页面？已创建的访问会话也会失效。')) return; try { await $fetch(`/api/admin/hidden-pages/${id}`, { method:'DELETE' }); notice.value='隐藏页面已删除'; await loadSection('hidden-pages') } catch(e:any) { error.value=e.data?.statusMessage || '删除失败' } }
+async function editHiddenPage(item:any = null) {
+  error.value=''; notice.value=''; hiddenFormOpen.value=true; hiddenEditing.value=item?.id || null
+  hiddenForm.value = item ? { title:item.title, slug:item.slug, content:item.content, password:'', status:item.status } : { title:'', slug:'', content:'', password:'', status:'published' }
+  hiddenResourceItems.value = []
+  if (item?.id) {
+    try {
+      const [linkedResources, categoryResult] = await Promise.all([
+        $fetch<any[]>(`/api/admin/hidden-pages/${item.id}/resources`, { credentials:'same-origin' }),
+        $fetch<any[]>('/api/admin/categories', { credentials:'same-origin' })
+      ])
+      categories.value = categoryResult
+      hiddenResourceItems.value = linkedResources.map((resource:any) => ({ ...resource, id:resource.id, links:Array.isArray(resource.links) ? resource.links : [] }))
+    } catch (e:any) { error.value=e.data?.statusMessage || '隐藏页面资源加载失败' }
+  }
+}
+async function saveHiddenPage() {
+  error.value=''; notice.value=''
+  try {
+    let pageId = hiddenEditing.value
+    if (pageId) await $fetch(`/api/admin/hidden-pages/${pageId}`, { method:'PUT', body:hiddenForm.value })
+    else {
+      const created:any = await $fetch('/api/admin/hidden-pages', { method:'POST', body:hiddenForm.value })
+      pageId = created.id
+      hiddenEditing.value = pageId
+    }
+    for (let index=0; index<hiddenResourceItems.value.length; index++) {
+      const resource = hiddenResourceItems.value[index]
+      const payload = { ...resource, sort_order:index }
+      if (resource.id) await $fetch(`/api/admin/hidden-pages/${pageId}/resources/${resource.id}`, { method:'PUT', body:payload })
+      else { const createdResource:any = await $fetch(`/api/admin/hidden-pages/${pageId}/resources`, { method:'POST', body:payload }); resource.id = createdResource.id }
+    }
+    notice.value='隐藏页面及其资源已保存'
+    resetHiddenForm()
+    await loadSection('hidden-pages')
+  } catch(e:any) { error.value=e.data?.statusMessage || e.message || '隐藏页面或资源保存失败' }
+}
+async function deleteHiddenPage(id:string) { if(!confirm('确定删除该隐藏页面？页面关联资源将保留为草稿，访问会话也会失效。')) return; try { await $fetch(`/api/admin/hidden-pages/${id}`, { method:'DELETE' }); notice.value='隐藏页面已删除'; await loadSection('hidden-pages') } catch(e:any) { error.value=e.data?.statusMessage || '删除失败' } }
+async function removeLinkedHiddenResource(resource:any, index:number) {
+  if (resource.id) {
+    if (!confirm('确定从当前隐藏页面移除此资源？资源记录会保留为草稿。')) return
+    try { await $fetch(`/api/admin/hidden-pages/${hiddenEditing.value}/resources/${resource.id}`, { method:'DELETE' }) }
+    catch(e:any) { error.value=e.data?.statusMessage || '移除资源失败'; return }
+  }
+  hiddenResourceItems.value.splice(index, 1)
+}
 function copyHiddenUrl(slug:string) { const url = `${window.location.origin}/hidden/${encodeURIComponent(slug)}`; navigator.clipboard.writeText(url).then(() => notice.value='访问地址已复制').catch(() => error.value='复制失败，请手动复制地址') }
 async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'}) } finally { window.location.assign('/admin/login') } }
 </script>
@@ -150,7 +199,20 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
       <div v-if="hiddenFormOpen" class="admin-form">
         <h3>{{ hiddenEditing ? '编辑隐藏页面' : '新建隐藏页面' }}</h3>
         <div class="admin-form-grid"><label>页面名称<input v-model="hiddenForm.title" class="field" maxlength="120" placeholder="例如：会员专属资料"></label><label>访问路径（slug）<input v-model="hiddenForm.slug" class="field" maxlength="80" placeholder="例如：member-zone"></label></div>
-        <label>页面内容<textarea v-model="hiddenForm.content" class="field" rows="9" maxlength="100000" placeholder="填写页面内容，支持纯文本和换行"></textarea></label>
+        <label>页面内容<textarea v-model="hiddenForm.content" class="field" rows="9" maxlength="100000" placeholder="填写页面介绍或说明内容"></textarea></label>
+        <div class="hidden-resource-editor-head"><div><h3>页面资源</h3><p class="muted" style="font-size:12px;margin:5px 0 0">添加到当前隐藏页面的专属资源，不会显示在公开资源库中。可添加多条资源，每条资源最多 20 个分享链接。</p></div><button type="button" class="btn btn-secondary btn-small" @click="addHiddenResource">＋ 添加资源</button></div>
+        <div v-if="hiddenResourceItems.length" class="hidden-resource-editor-list">
+          <section v-for="(resource, ri) in hiddenResourceItems" :key="resource.id || `new-${ri}`" class="hidden-resource-editor-item">
+            <div class="hidden-resource-editor-title"><strong>资源 {{ ri + 1 }}{{ resource.id ? ' · 已关联' : ' · 新增' }}</strong><button type="button" class="btn btn-danger btn-small" @click="removeLinkedHiddenResource(resource, ri)">移除此资源</button></div>
+            <div class="admin-form-grid"><label>资源标题<input v-model="resource.title" class="field" placeholder="输入资源标题"></label><label>URL Slug<input v-model="resource.slug" class="field" placeholder="可留空自动生成"></label><label class="admin-field-wide">简短摘要<input v-model="resource.summary" class="field" maxlength="300" placeholder="用一句话介绍资源"></label><label>封面图片 URL<input v-model="resource.cover_url" class="field" placeholder="https://..."></label></div>
+            <label>详细介绍<textarea v-model="resource.description" class="field" rows="4" placeholder="填写资源详细说明"></textarea></label>
+            <div class="row"><label>资源分类<select v-model="resource.category_id" class="field"><option value="">选择分类</option><option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option></select></label><label>发布状态<select v-model="resource.status" class="field"><option value="draft">草稿</option><option value="published">发布到隐藏页面</option><option value="archived">归档</option></select></label><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" v-model="resource.is_featured"> 精选标记</label></div>
+            <h4>网盘 / 外部分享链接</h4>
+            <div v-for="(link, li) in resource.links" :key="li" class="admin-form-grid hidden-resource-link-row"><label>分享平台<input v-model="link.platform" class="field" placeholder="如百度网盘 / 夸克网盘"></label><label>分享 URL<input v-model="link.url" class="field" placeholder="https://..."></label><label>提取码<input v-model="link.access_code" class="field" placeholder="选填"></label><label>备注<input v-model="link.note" class="field" placeholder="链接说明（选填）"></label><button type="button" class="btn btn-danger btn-small" @click="resource.links.splice(li,1)">删除此链接</button></div>
+            <button type="button" class="btn btn-secondary btn-small" @click="resource.links.push({ platform:'', url:'', access_code:'', note:'', sort_order:resource.links.length })">＋ 添加分享链接</button>
+          </section>
+        </div>
+        <div v-else class="hidden-resource-empty">当前页面还没有关联资源，点击“添加资源”开始添加。</div>
         <label>独立访问密码<input v-model="hiddenForm.password" class="field" type="password" maxlength="72" :placeholder="hiddenEditing ? '留空表示不修改当前密码' : '至少 10 位，建议使用高强度独立密码'" :required="!hiddenEditing" autocomplete="new-password"></label>
         <label>页面状态<select v-model="hiddenForm.status" class="field"><option value="published">已发布（可通过密码访问）</option><option value="draft">草稿（外部不可访问）</option></select></label>
         <div class="row"><button class="btn btn-small" @click="saveHiddenPage">保存页面</button><button class="btn btn-outline btn-small" @click="resetHiddenForm">取消</button></div>
@@ -167,7 +229,7 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
               </div>
             </div>
             <h3 class="resource-text-title">{{ item.title }}</h3>
-            <p class="resource-text-summary">访问路径：/hidden/{{ item.slug }}。该页面需要输入独立密码后才能查看。</p>
+            <p class="resource-text-summary">访问路径：/hidden/{{ item.slug }}。该页面需要输入独立密码后才能查看。</p><p class="muted" style="font-size:11px">关联资源：{{ item.resource_count || 0 }} 条</p>
             <div class="resource-card-bottom resource-text-actions admin-hidden-actions">
               <button type="button" class="resource-action-primary" @click="copyHiddenUrl(item.slug)">复制地址</button>
               <button type="button" class="resource-action-button" @click="editHiddenPage(item)">编辑</button>
@@ -196,4 +258,14 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
   .admin-hidden-card { min-height:225px; }
   .admin-hidden-actions { gap:14px; }
 }
+
+.hidden-resource-editor-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:26px 0 14px;padding-top:20px;border-top:1px solid #e7efeb}
+.hidden-resource-editor-head h3{margin:0;color:#25423d;font-size:16px}
+.hidden-resource-editor-list{display:grid;gap:14px}
+.hidden-resource-editor-item{display:grid;gap:13px;padding:18px;border:1px solid #dfeae5;border-radius:14px;background:#f9fbfa}
+.hidden-resource-editor-title{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#35564f}
+.hidden-resource-editor-item h4{margin:8px 0 0;color:#49645e;font-size:13px}
+.hidden-resource-link-row{padding:12px;border:1px dashed #d5e2dc;border-radius:10px}
+.hidden-resource-empty{padding:22px;border:1px dashed #d5e2dc;border-radius:12px;color:#879792;text-align:center;font-size:12px}
+@media(max-width:680px){.hidden-resource-editor-head{align-items:flex-start;flex-direction:column}.hidden-resource-editor-title{align-items:flex-start}}
 </style>

@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const category = String(q.category || '')
   const page = Math.max(1, Math.min(10000, Number(q.page || 1)))
   const size = Math.max(1, Math.min(50, Number(q.size || 12)))
-  const where = ["r.status='published'"]
+  const where = ["r.status='published'", "NOT EXISTS (SELECT 1 FROM hidden_page_resources hpr WHERE hpr.resource_id=r.id)"]
   const args: any[] = []
   if (search) { where.push('(r.title LIKE ? OR r.summary LIKE ? OR r.description LIKE ?)'); args.push(`%${search}%`,`%${search}%`,`%${search}%`) }
   if (category) { where.push('c.slug=?'); args.push(category) }

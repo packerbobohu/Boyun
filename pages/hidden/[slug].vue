@@ -3,6 +3,7 @@ const route = useRoute()
 const slug = computed(() => String(route.params.slug || ''))
 const page = ref<{ title: string; slug: string } | null>(null)
 const content = ref('')
+const resources = ref<any[]>([])
 const password = ref('')
 const pending = ref(true)
 const unlocking = ref(false)
@@ -17,6 +18,7 @@ async function loadPage() {
     try {
       const result: any = await $fetch(`/api/hidden-pages/${encodeURIComponent(slug.value)}/content`)
       content.value = result.content || ''
+      resources.value = Array.isArray(result.resources) ? result.resources : []
       page.value.title = result.title || page.value.title
       unlocked.value = true
     } catch (e: any) {
@@ -34,6 +36,7 @@ async function unlock() {
     await $fetch(`/api/hidden-pages/${encodeURIComponent(slug.value)}/unlock`, { method: 'POST', body: { password: password.value } })
     const result: any = await $fetch(`/api/hidden-pages/${encodeURIComponent(slug.value)}/content`)
     content.value = result.content || ''
+    resources.value = Array.isArray(result.resources) ? result.resources : []
     page.value!.title = result.title || page.value!.title
     unlocked.value = true
     password.value = ''
@@ -68,7 +71,24 @@ onMounted(loadPage)
       <article v-else-if="page && unlocked" class="hidden-page-card hidden-page-content">
         <span class="hidden-eyebrow">PRIVATE PAGE</span>
         <h1>{{ page.title }}</h1>
-        <div class="hidden-content-text">{{ content }}</div>
+        <div v-if="content" class="hidden-content-text">{{ content }}</div>
+        <section v-if="resources.length" class="hidden-resources-section">
+          <div class="hidden-resources-heading"><div><span class="hidden-eyebrow">PRIVATE COLLECTION</span><h2>专属资源</h2><p>以下资源仅在通过本页面密码验证后显示。</p></div><span class="hidden-resource-count">{{ resources.length }} 条资源</span></div>
+          <div class="hidden-resources-grid">
+            <article v-for="resource in resources" :key="resource.id" class="resource-card resource-text-card hidden-resource-card">
+              <div v-if="resource.cover_url" class="hidden-resource-cover"><img :src="resource.cover_url" :alt="resource.title" loading="lazy"></div>
+              <div class="resource-card-body">
+                <div class="resource-card-meta"><span class="category-label">{{ resource.category_name || '专属资源' }}</span><div class="resource-meta-right"><time>{{ String(resource.created_at || '').slice(0,10) }}</time><span v-if="resource.is_featured" class="resource-featured-label">精选</span></div></div>
+                <h3 class="resource-text-title">{{ resource.title }}</h3>
+                <p class="resource-text-summary">{{ resource.summary || '查看下方资源介绍与分享链接。' }}</p>
+                <p v-if="resource.description" class="hidden-resource-description">{{ resource.description }}</p>
+                <div v-if="resource.links?.length" class="hidden-resource-links"><div v-for="(link, index) in resource.links" :key="link.id || index" class="hidden-resource-link"><div><strong>{{ link.platform || '分享链接' }}</strong><span v-if="link.note">{{ link.note }}</span><small v-if="link.access_code">提取码：{{ link.access_code }}</small></div><a :href="link.url" target="_blank" rel="noopener noreferrer">打开链接 ↗</a></div></div>
+                <div v-else class="hidden-resource-no-link">暂无可用分享链接</div>
+              </div>
+            </article>
+          </div>
+        </section>
+        <div v-else-if="!content" class="hidden-resource-empty-state">当前页面暂未添加介绍内容或资源。</div>
         <NuxtLink to="/" class="hidden-back-link">返回资源集首页</NuxtLink>
       </article>
     </main>
@@ -77,5 +97,25 @@ onMounted(loadPage)
 </template>
 
 <style scoped>
-.hidden-page-shell{min-height:100vh;display:flex;flex-direction:column;background:#f5f8f6}.hidden-page-main{width:min(100% - 32px,900px);margin:0 auto;flex:1;display:grid;place-items:center;padding:58px 0}.hidden-page-card{width:100%;max-width:620px;padding:clamp(25px,5vw,48px);border:1px solid #e1ebe6;border-radius:22px;background:#fff;box-shadow:0 18px 60px #153d2c0d}.hidden-lock-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:22px;border-radius:15px;color:#fff;background:linear-gradient(135deg,#168b76,#13574f);font-size:27px}.hidden-eyebrow{color:#18816f;font-size:10px;font-weight:800;letter-spacing:2px}.hidden-page-card h1{margin:10px 0 12px;color:#1d3937;font-size:clamp(25px,4vw,34px);font-weight:850}.hidden-description,.hidden-page-card>p{color:#82928e;font-size:13px;line-height:1.8}.hidden-password-form{display:grid;gap:10px;margin:26px 0 18px}.hidden-password-form label{color:#506963;font-size:12px;font-weight:700}.hidden-password-form .btn{width:100%;margin-top:5px}.hidden-error{margin:0;color:#bd4b4b;font-size:12px}.hidden-back-link{display:inline-block;margin-top:14px;color:#16816f;font-size:12px;text-decoration:none}.hidden-content-text{min-height:180px;margin:25px 0;padding:22px;border:1px solid #e7efeb;border-radius:14px;background:#f9fbfa;color:#405b55;font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden-page-shell{min-height:100vh;display:flex;flex-direction:column;background:#f5f8f6}.hidden-page-main{width:min(100% - 32px,1160px);margin:0 auto;flex:1;display:grid;place-items:center;padding:58px 0}.hidden-page-card{width:100%;max-width:620px;padding:clamp(25px,5vw,48px);border:1px solid #e1ebe6;border-radius:22px;background:#fff;box-shadow:0 18px 60px #153d2c0d}.hidden-lock-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:22px;border-radius:15px;color:#fff;background:linear-gradient(135deg,#168b76,#13574f);font-size:27px}.hidden-eyebrow{color:#18816f;font-size:10px;font-weight:800;letter-spacing:2px}.hidden-page-card h1{margin:10px 0 12px;color:#1d3937;font-size:clamp(25px,4vw,34px);font-weight:850}.hidden-description,.hidden-page-card>p{color:#82928e;font-size:13px;line-height:1.8}.hidden-password-form{display:grid;gap:10px;margin:26px 0 18px}.hidden-password-form label{color:#506963;font-size:12px;font-weight:700}.hidden-password-form .btn{width:100%;margin-top:5px}.hidden-error{margin:0;color:#bd4b4b;font-size:12px}.hidden-back-link{display:inline-block;margin-top:14px;color:#16816f;font-size:12px;text-decoration:none}.hidden-page-content{max-width:1160px}.hidden-content-text{min-height:80px;margin:25px 0;padding:22px;border:1px solid #e7efeb;border-radius:14px;background:#f9fbfa;color:#405b55;font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.hidden-resources-section{margin:30px 0 12px}
+.hidden-resources-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #e5eee9}
+.hidden-resources-heading h2{margin:7px 0 4px;color:#1d3937;font-size:23px;font-weight:850}
+.hidden-resources-heading p{margin:0;color:#82928e;font-size:12px}
+.hidden-resource-count{padding:7px 11px;border-radius:999px;background:#edf7f2;color:#16816f;font-size:11px;font-weight:750;white-space:nowrap}
+.hidden-resources-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.hidden-resource-card{max-width:none;overflow:hidden;padding:0}
+.hidden-resource-cover{height:160px;overflow:hidden;background:#edf3ef}
+.hidden-resource-cover img{width:100%;height:100%;object-fit:cover}
+.hidden-resource-card .resource-card-body{padding:20px}
+.hidden-resource-description{margin:12px 0 0;color:#61766f;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden-resource-links{display:grid;gap:9px;margin-top:16px}
+.hidden-resource-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #e4ede8;border-radius:11px;background:#fbfdfc}
+.hidden-resource-link>div{display:grid;gap:3px;min-width:0}
+.hidden-resource-link strong{color:#35564f;font-size:12px}
+.hidden-resource-link span,.hidden-resource-link small{color:#82928e;font-size:10px;overflow-wrap:anywhere}
+.hidden-resource-link a{flex:none;color:#16816f;font-size:11px;font-weight:750;text-decoration:none}
+.hidden-resource-no-link,.hidden-resource-empty-state{padding:16px;border:1px dashed #dce8e2;border-radius:12px;color:#91a09a;font-size:12px;text-align:center}
+@media(max-width:760px){.hidden-resources-grid{grid-template-columns:1fr}.hidden-resources-heading{align-items:flex-start;flex-direction:column}.hidden-resource-cover{height:145px}}
 </style>
