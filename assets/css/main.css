@@ -422,9 +422,47 @@ button { cursor: pointer; }
 .footer-section-heading strong { color: #f0fbf5; font-size: 15px; font-weight: 800; letter-spacing: .3px; }
 .footer-section-heading small { color: #6ea895; font-size: 8px; font-weight: 800; letter-spacing: 1.8px; }
 .footer-contact-hint { margin: 12px 0 16px; color: #91b5a8; font-size: 11px; line-height: 1.7; }
-.footer-social-list { display: flex; flex-wrap: wrap; gap: 9px; }
-.footer-social-link { display: inline-flex; min-height: 39px; align-items: center; gap: 9px; padding: 0 12px; border: 1px solid rgba(157,220,193,.2); border-radius: 10px; background: rgba(220,255,238,.055); color: #d9f1e6; text-decoration: none; transition: border-color .2s ease, background .2s ease, transform .2s ease, color .2s ease; }
-.footer-social-link:hover { transform: translateY(-2px); border-color: rgba(107,224,179,.58); background: rgba(71,190,145,.14); color: #fff; }
+.footer-social-list {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.footer-social-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.footer-social-link:hover {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  opacity: 0.75;
+}
+
+.footer-social-svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.footer-social-monogram {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}.footer-social-link:hover { transform: translateY(-2px); border-color: rgba(107,224,179,.58); background: rgba(71,190,145,.14); color: #fff; }
 .footer-social-svg { display: block; width: 17px; height: 17px; flex: 0 0 17px; }
 .footer-social-custom-icon { display: block; width: 18px; height: 18px; flex: 0 0 18px; border-radius: 4px; object-fit: contain; }
 .footer-social-monogram { display: grid; width: 19px; height: 19px; flex: 0 0 19px; place-items: center; border-radius: 6px; background: rgba(93,204,161,.2); color: #9af0cb; font-size: 11px; font-weight: 850; }
