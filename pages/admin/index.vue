@@ -6,6 +6,8 @@ const requestedSection = typeof route.query.section === 'string' ? route.query.s
 const section = ref<AdminSection>(validSections.includes(requestedSection as AdminSection) ? requestedSection as AdminSection : 'resources')
 const me = ref<any>(null), stats = ref<any>(null), pending = ref(true)
 const resources = ref<any[]>([]), categories = ref<any[]>([]), users = ref<any[]>([]), settings = ref<any[]>([]), logs = ref<any[]>([]), hiddenPages = ref<any[]>([])
+const defaultSocialLinks = () => ([{ name:'X', platform:'X', url:'', icon:'x', icon_url:'', enabled:true, sort_order:0 }, { name:'Telegram', platform:'Telegram', url:'', icon:'telegram', icon_url:'', enabled:true, sort_order:1 }])
+const socialLinks = ref<any[]>(defaultSocialLinks())
 const editing = ref<any>(null), formOpen = ref(false), notice = ref(''), error = ref('')
 const sectionLoadId = ref(0)
 const blank = () => ({ title:'', slug:'', summary:'', description:'', cover_url:'', category_id:'', status:'draft', is_featured:false, links:[] })
@@ -51,7 +53,12 @@ async function loadSection(target:AdminSection=section.value) {
       if (requestId === sectionLoadId.value) users.value = result
     } else if (target === 'settings') {
       const result = await $fetch<any[]>('/api/admin/settings', { credentials: 'same-origin' })
-      if (requestId === sectionLoadId.value) settings.value = result
+      if (requestId === sectionLoadId.value) {
+        settings.value = result.filter((item:any) => item.key !== 'social_links')
+        const socialSetting = result.find((item:any) => item.key === 'social_links')
+        try { socialLinks.value = socialSetting?.value ? JSON.parse(socialSetting.value) : defaultSocialLinks() }
+        catch { socialLinks.value = defaultSocialLinks() }
+      }
     } else if (target === 'logs') {
       const result = await $fetch<any[]>('/api/admin/logs', { credentials: 'same-origin' })
       if (requestId === sectionLoadId.value) logs.value = result
@@ -99,7 +106,18 @@ async function del(id:string) { if(!confirm('确定删除该资源？此操作�
 async function addCategory() { error.value=''; notice.value=''; try { await $fetch('/api/admin/categories',{method:'POST',body:newCategory.value}); newCategory.value={name:'',slug:'',description:''}; notice.value='分类已添加'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'添加失败' } }
 async function removeCategory(id:string) { if(!confirm('确定删除分类？'))return; try { await $fetch(`/api/admin/categories/${id}`,{method:'DELETE'}); notice.value='分类已删除'; await loadSection() } catch(e:any) { error.value=e.data?.statusMessage||'删除失败' } }
 async function changeUser(u:any) { error.value=''; notice.value=''; try { await $fetch(`/api/admin/users/${u.id}`,{method:'PUT',body:{role:u.role,status:u.status}}); notice.value='用户信息已更新' } catch(e:any) { error.value=e.data?.statusMessage||'用户更新失败' } }
-async function saveSettings() { error.value=''; notice.value=''; try { const obj=Object.fromEntries(settings.value.map(x=>[x.key,x.value])); await $fetch('/api/admin/settings',{method:'PUT',body:obj}); notice.value='设置已保存' } catch(e:any) { error.value=e.data?.statusMessage||'设置保存失败' } }
+function addSocialLink() { socialLinks.value.push({ name:'', platform:'', url:'', icon:'custom', icon_url:'', enabled:true, sort_order:socialLinks.value.length }) }
+function removeSocialLink(index:number) { socialLinks.value.splice(index, 1) }
+async function saveSettings() {
+  error.value=''; notice.value=''
+  try {
+    const obj = Object.fromEntries(settings.value.map(x=>[x.key,x.value]))
+    obj.social_links = socialLinks.value.map((item:any, index:number) => ({ ...item, sort_order:index }))
+    await $fetch('/api/admin/settings',{method:'PUT',body:obj})
+    notice.value='站点设置与联系平台已保存'
+    await loadSection('settings')
+  } catch(e:any) { error.value=e.data?.statusMessage||'设置保存失败' }
+}
 async function editHiddenPage(item:any = null) {
   error.value=''; notice.value=''; hiddenFormOpen.value=true; hiddenEditing.value=item?.id || null
   hiddenForm.value = item ? { title:item.title, slug:item.slug, content:item.content, password:'', status:item.status } : { title:'', slug:'', content:'', password:'', status:'published' }
@@ -192,7 +210,26 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
     </section>
     <section v-else-if="section==='categories'" class="admin-panel"><div class="admin-panel-head"><div><h2>分类管理</h2><p class="muted" style="font-size:12px;margin:6px 0 0">通过清晰的分类帮助访客快速找到资源。</p></div></div><div class="row"><input v-model="newCategory.name" class="field" placeholder="分类名称"><input v-model="newCategory.slug" class="field" placeholder="分类 slug"><input v-model="newCategory.description" class="field" placeholder="分类描述"><button class="btn btn-small" @click="addCategory">添加分类</button></div><div class="admin-table-wrap"><table class="table"><tbody><tr v-for="c in categories" :key="c.id"><td>{{c.name}}</td><td>{{c.slug}}</td><td>{{c.description}}</td><td><button class="btn btn-danger btn-small" @click="removeCategory(c.id)">删除</button></td></tr></tbody></table></div></section>
     <section v-else-if="section==='users'" class="admin-panel"><div class="admin-panel-head"><h2>用户管理</h2></div><div class="admin-table-wrap"><table class="table"><thead><tr><th>用户</th><th>邮箱</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody><tr v-for="u in users" :key="u.id"><td>{{u.username}}</td><td>{{u.email}}</td><td><select v-model="u.role" class="field"><option value="user">普通用户</option><option value="admin">管理员</option></select></td><td><select v-model="u.status" class="field"><option value="active">正常</option><option value="disabled">禁用</option></select></td><td><button class="btn btn-secondary btn-small" @click="changeUser(u)">保存</button></td></tr></tbody></table></div></section>
-    <section v-else-if="section==='settings'" class="admin-panel"><div class="admin-panel-head"><h2>站点设置</h2></div><div v-for="s in settings" :key="s.key" class="admin-setting"><label>{{s.key}}</label><textarea v-model="s.value" class="field" rows="2"></textarea></div><button class="btn" @click="saveSettings">保存设置</button></section>
+    <section v-else-if="section==='settings'" class="admin-panel">
+      <div class="admin-panel-head"><div><h2>站点设置</h2><p class="muted" style="font-size:12px;margin:6px 0 0">管理网站基础信息及前台页脚的管理员联系入口。</p></div></div>
+      <div v-for="s in settings" :key="s.key" class="admin-setting"><label>{{s.key}}</label><textarea v-model="s.value" class="field" rows="2"></textarea></div>
+      <div class="social-admin-head"><div><h3>页脚联系平台</h3><p>可添加 X、Telegram、Discord、WhatsApp、GitHub、邮箱或其他平台。平台数量不限于预设选项，最多支持 30 个入口。</p></div><button type="button" class="btn btn-secondary btn-small" @click="addSocialLink">＋ 添加平台</button></div>
+      <div v-if="socialLinks.length" class="social-admin-list">
+        <article v-for="(item, index) in socialLinks" :key="index" class="social-admin-item">
+          <div class="social-admin-item-head"><strong>联系入口 {{ index + 1 }}</strong><label class="social-admin-enabled"><input v-model="item.enabled" type="checkbox"> 前台显示</label><button type="button" class="btn btn-danger btn-small" @click="removeSocialLink(index)">删除</button></div>
+          <div class="admin-form-grid">
+            <label>平台名称<input v-model="item.platform" class="field" maxlength="40" placeholder="例如：Discord / WhatsApp"></label>
+            <label>前台显示名称<input v-model="item.name" class="field" maxlength="40" placeholder="例如：联系管理员"></label>
+            <label class="admin-field-wide">用户主页链接<input v-model="item.url" class="field" type="url" placeholder="https://..." /></label>
+            <label>图标类型<select v-model="item.icon" class="field"><option value="x">X 图标</option><option value="telegram">Telegram 图标</option><option value="custom">自定义 / 字母图标</option></select></label>
+            <label>自定义图标图片 URL<input v-model="item.icon_url" class="field" type="url" placeholder="可选，填写 https 图片地址"></label>
+          </div>
+          <p class="social-admin-tip">X 和 Telegram 会显示内置矢量图标；其他平台可填写图标图片 URL，不填写时自动显示名称首字母。</p>
+        </article>
+      </div>
+      <div v-else class="social-admin-empty">尚未添加联系平台，点击“添加平台”创建第一个入口。</div>
+      <div class="social-admin-save"><button class="btn" @click="saveSettings">保存全部设置</button></div>
+    </section>
     <section v-else-if="section==='logs'" class="admin-panel"><div class="admin-panel-head"><h2>操作日志</h2><span class="muted" style="font-size:12px">最近 200 条记录</span></div><div class="admin-table-wrap"><table class="table"><thead><tr><th>时间</th><th>管理员</th><th>动作</th><th>详情</th><th>IP</th></tr></thead><tbody><tr v-for="l in logs" :key="l.id"><td>{{l.created_at}}</td><td>{{l.username}}</td><td>{{l.action}}</td><td>{{l.detail}}</td><td>{{l.ip}}</td></tr></tbody></table></div></section>
     <section v-else-if="section==='hidden-pages'" class="admin-panel">
       <div class="admin-panel-head"><div><h2>隐藏页面管理</h2><p class="muted" style="font-size:12px;margin:6px 0 0">创建独立密码保护页面。页面不加入公开导航，访问者需输入密码。</p></div><button class="btn btn-small" @click="editHiddenPage()">＋ 新建隐藏页面</button></div>
@@ -268,4 +305,16 @@ async function logout() { try { await $fetch('/api/auth/logout',{method:'POST'})
 .hidden-resource-link-row{padding:12px;border:1px dashed #d5e2dc;border-radius:10px}
 .hidden-resource-empty{padding:22px;border:1px dashed #d5e2dc;border-radius:12px;color:#879792;text-align:center;font-size:12px}
 @media(max-width:680px){.hidden-resource-editor-head{align-items:flex-start;flex-direction:column}.hidden-resource-editor-title{align-items:flex-start}}
+
+.social-admin-head { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:28px 0 16px; padding-top:24px; border-top:1px solid #e6eeea; }
+.social-admin-head h3 { margin:0; color:#294640; font-size:17px; }
+.social-admin-head p { max-width:620px; margin:6px 0 0; color:#829397; font-size:12px; line-height:1.7; }
+.social-admin-list { display:grid; gap:13px; }
+.social-admin-item { padding:17px; border:1px solid #e2ece7; border-radius:14px; background:#fbfdfc; }
+.social-admin-item-head { display:flex; align-items:center; gap:14px; margin-bottom:14px; color:#35564e; font-size:13px; }
+.social-admin-enabled { display:flex; align-items:center; gap:6px; margin-left:auto; color:#70827d; font-size:12px; font-weight:600; }
+.social-admin-tip { margin:10px 0 0; color:#91a09c; font-size:11px; line-height:1.6; }
+.social-admin-empty { padding:22px; border:1px dashed #d8e6df; border-radius:12px; color:#8b9a95; text-align:center; font-size:12px; }
+.social-admin-save { margin-top:22px; }
+@media(max-width:680px) { .social-admin-head { align-items:flex-start; flex-direction:column; }.social-admin-item-head { flex-wrap:wrap; }.social-admin-enabled { margin-left:0; } }
 </style>
