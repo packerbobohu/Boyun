@@ -5,7 +5,7 @@ import { getHiddenPage, hiddenPageCookieName, sha256 } from '../../../utils/hidd
 
 export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
-  const slug = getRouterParam(event, 'slug') || ''
+  const slug = getRouterParam(event, 'slug', { decode: true }) || ''
   const page = await getHiddenPage(event, slug)
   const body = await readBody(event)
   const password = String(body?.password || '')

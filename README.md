@@ -59,7 +59,7 @@ Bucket 名称必须与 `r2_buckets[0].bucket_name` 一致。Workers 名称 `boyu
 npm run db:remote
 ```
 
-该命令会执行 `migrations/0001_init.sql`，创建用户、会话、分类、资源、资源链接、标签、收藏、站点设置和管理员日志表，并写入默认分类和站点设置。
+该命令会按 Wrangler migration 顺序执行所有尚未应用的迁移：`0001_init.sql`（基础用户/资源/分类/收藏等表）、`0002_hidden_pages.sql`（密码保护页面与访问会话）、`0003_hidden_page_resources.sql`（隐藏页面资源关联）。已执行过的迁移不会重复执行。执行后请在 Cloudflare D1 控制台确认三张隐藏页面相关表及基础表均存在。
 
 ## 四、设置管理员初始化密钥
 
@@ -74,9 +74,10 @@ npx wrangler secret put BOOTSTRAP_SECRET
 ## 五、构建并部署
 
 ```bash
-npm run build
 npm run deploy
 ```
+
+`npm run deploy` 现在会先执行 `npm run build`，构建成功后才调用 `wrangler deploy`，避免直接部署旧的 `.output` 构建产物。若希望分步检查，也可以分别执行 `npm run build` 和 `npx wrangler deploy`。
 
 部署成功后，Wrangler 会输出网站访问地址，通常为：
 
@@ -143,6 +144,15 @@ npx wrangler d1 migrations apply resource-platform-db --local
 
 当前版本是可部署的 MVP，不等于已完成完整生产安全加固。正式公开运营前，建议配置 Cloudflare WAF/Rate Limiting、定期备份 D1 和 R2、增加邮箱验证与密码找回、完善内容审核和版权投诉流程，并在真实域名下完整测试注册、登录、收藏、上传和后台操作。
 
-## 最新版本说明（2026-12-25）
+## 最新版本说明（2026-12-26）
 
 本次版本补齐了资源详情 ID 路由、收藏页详情链接、前台头像菜单和退出登录入口，并明确普通用户注册角色。未修改 D1 表结构，不需要重新执行数据库迁移。详细变更与验证边界见 `修复说明-2026-12-25.md`。
+
+
+## 代码审查与修复说明（2026-12-26）
+
+本次在不改动页面视觉样式的前提下，修复了公开资源与密码保护资源之间的收藏隔离、收藏列表私有资源过滤、动态路由参数解码、列表分页参数容错、管理员最后一个有效账户保护，以及审计日志失败导致业务请求误报失败的问题。资源列表现在返回 `is_favorited` 字段，供资源卡片正确显示收藏状态。
+
+本次没有新增或修改 D1 表结构，不需要新增数据库迁移。详细审查结果、已修复项、未完成业务项和上线前验证限制见 `AUDIT_REPORT.md`。
+
+**上线前必须完成：** 使用 Node.js 22.22.3 或更高版本重新安装依赖；对目标 Cloudflare D1 执行 `npm run db:remote`；核对 `wrangler.jsonc` 中的数据库 ID 与 R2 bucket 名称确实属于当前账号；设置 `BOOTSTRAP_SECRET` 后完成首位管理员初始化，并立即删除该 secret。当前运行环境无法完成 Cloudflare 真实账号部署验证。

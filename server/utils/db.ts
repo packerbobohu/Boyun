@@ -37,17 +37,23 @@ export async function logAdmin(
 ) {
   const ip = getRequestHeader(event, 'cf-connecting-ip') || ''
 
-  await db(event).prepare(
-    `INSERT INTO admin_logs
-    (id, admin_id, action, target_type, target_id, detail, ip)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).bind(
-    crypto.randomUUID(),
-    adminId,
-    action,
-    targetType,
-    targetId,
-    detail.slice(0, 1000),
-    ip
-  ).run()
+  // Audit logging must never turn a successfully committed business mutation
+  // into an apparent API failure (which would cause clients to retry it).
+  try {
+    await db(event).prepare(
+      `INSERT INTO admin_logs
+      (id, admin_id, action, target_type, target_id, detail, ip)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      crypto.randomUUID(),
+      adminId,
+      action,
+      targetType,
+      targetId,
+      detail.slice(0, 1000),
+      ip
+    ).run()
+  } catch (error) {
+    console.error('[admin-log] Failed to write audit record', error)
+  }
 }
