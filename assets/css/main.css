@@ -362,6 +362,9 @@ button { cursor: pointer; }
 .footer-meta { display: grid; justify-items: end; gap: 5px; text-align: right; }
 .footer-copyright { color: #d8ebe2; font-size: 10px; font-weight: 700; }
 .footer-legal { color: #83a99a; font-size: 9px; }
+.footer-disclaimer-link { display: inline-flex; align-items: center; gap: 4px; color: #b6d8ca; font-size: 10px; font-weight: 700; text-decoration: none; transition: color .2s ease; }
+.footer-disclaimer-link:hover { color: #70dfb5; }
+.footer-disclaimer-link span { color: #62c6a2; }
 .footer-glow { position: absolute; z-index: 0; width: 170px; height: 170px; border: 1px solid rgba(101, 208, 169, .12); border-radius: 50%; pointer-events: none; }
 .footer-glow-one { top: -125px; right: 12%; box-shadow: 0 0 0 22px rgba(101, 208, 169, .025), 0 0 0 45px rgba(101, 208, 169, .02); }
 .footer-glow-two { bottom: -145px; left: 18%; width: 190px; height: 190px; }
@@ -392,6 +395,7 @@ button { cursor: pointer; }
   .footer-meta { gap: 4px; }
   .footer-copyright { font-size: 9px; }
   .footer-legal { max-width: 112px; font-size: 8px; line-height: 1.4; }
+  .footer-disclaimer-link { font-size: 9px; }
 }
 @media (max-width: 360px) {
   .footer-theme { gap: 7px; }

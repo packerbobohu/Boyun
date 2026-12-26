@@ -25,6 +25,7 @@
       <div class="footer-meta">
         <span class="footer-copyright">© {{ new Date().getFullYear() }} 资源集</span>
         <span class="footer-legal">尊重资源版权及原作者权益</span>
+        <NuxtLink to="/disclaimer" class="footer-disclaimer-link">免责声明 <span aria-hidden="true">↗</span></NuxtLink>
       </div>
     </div>
     <span class="footer-glow footer-glow-one" aria-hidden="true"></span>
