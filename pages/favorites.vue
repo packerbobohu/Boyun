@@ -12,6 +12,7 @@ const loading = ref(true)
 const loadError = ref('')
 const actionError = ref('')
 const removingId = ref<string | number | null>(null)
+const favoriteState = useState<Record<string, boolean>>('resource-favorite-state', () => ({}))
 let requestVersion = 0
 
 async function loadFavorites() {
@@ -34,6 +35,10 @@ async function loadFavorites() {
     const favorites: any = await $fetch('/api/favorites', { credentials: 'same-origin' })
     if (currentRequest !== requestVersion) return
     items.value = Array.isArray(favorites) ? favorites : (Array.isArray(favorites?.items) ? favorites.items : [])
+    // 收藏页是服务端真实收藏关系的基准，将结果同步到全站共享状态。
+    const nextState: Record<string, boolean> = {}
+    for (const item of items.value) nextState[String(item.id)] = true
+    favoriteState.value = nextState
   } catch (error: any) {
     if (currentRequest !== requestVersion) return
     // A 401 from the favorites endpoint means the session is no longer valid.
@@ -57,6 +62,7 @@ async function remove(id: string | number) {
       credentials: 'same-origin'
     })
     items.value = items.value.filter(item => String(item.id) !== String(id))
+    favoriteState.value[String(id)] = false
   } catch (error: any) {
     actionError.value = error?.data?.statusMessage || '取消收藏失败，请重新登录后重试。'
   } finally {

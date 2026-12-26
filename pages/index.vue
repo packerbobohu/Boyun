@@ -3,14 +3,15 @@ const router = useRouter()
 const keyword = ref('')
 const popularSearches = ['AI 工具', '办公软件', '设计素材', '学习教程']
 const categoryIcons = ['▦', '⌘', '✳', '◈', '▤', '⌁', '✦', '◉']
+const requestFetch = useRequestFetch()
 
 // Return the data from useAsyncData instead of mutating local refs inside the
 // handler. Nuxt can then serialize and hydrate the exact same payload during
 // SSR and client-side navigation, avoiding a blank first frame.
 const { data: homeData } = await useAsyncData('home-page-data', async () => {
   const [categoryResult, resourceResult] = await Promise.allSettled([
-    $fetch<any[]>('/api/categories'),
-    $fetch<any>('/api/resources', { query: { size: 6 } })
+    requestFetch<any[]>('/api/categories'),
+    requestFetch<any>('/api/resources', { query: { size: 6 } })
   ])
 
   return {
@@ -37,6 +38,12 @@ const resourcesError = computed(() => homeData.value?.resourcesError ?? false)
 const resourceItems = computed(() => Array.isArray(resources.value) ? resources.value : (resources.value?.items ?? []))
 const resourceTotal = computed(() => Number(Array.isArray(resources.value) ? resources.value.length : (resources.value?.total ?? resourceItems.value.length)))
 const categoryTotal = computed(() => categories.value.length)
+
+// 首页数据使用稳定的 useAsyncData key；从后台或资源库返回首页时主动刷新，
+// 避免 Nuxt 复用旧的 payload，导致刚发布的资源要切换页面后才出现。
+onMounted(() => {
+  void refreshNuxtData('home-page-data')
+})
 
 function search(value = keyword.value) {
   const q = value.trim()

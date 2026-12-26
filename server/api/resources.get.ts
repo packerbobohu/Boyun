@@ -1,6 +1,9 @@
 import { db } from '../utils/db'
+import { currentUser } from '../utils/auth'
 export default defineEventHandler(async (event) => {
   const q = getQuery(event)
+  // 匿名访问不要求登录；登录用户额外返回每条资源的收藏状态。
+  const user = await currentUser(event)
   const search = String(q.q || '').trim().slice(0, 100)
   const category = String(q.category || '')
   const page = Math.max(1, Math.min(10000, Number(q.page || 1)))
@@ -14,6 +17,9 @@ export default defineEventHandler(async (event) => {
   const { results } = await db(event).prepare(`
     SELECT r.id,r.title,r.slug,r.summary,r.is_featured,r.view_count,r.created_at,
            c.name AS category_name,c.slug AS category_slug,
+           CASE WHEN ? IS NOT NULL AND EXISTS (
+             SELECT 1 FROM favorites f WHERE f.resource_id = r.id AND f.user_id = ?
+           ) THEN 1 ELSE 0 END AS is_favorited,
            (SELECT json_group_array(json_object(
              'id', rl.id,
              'platform', rl.platform,
@@ -24,7 +30,7 @@ export default defineEventHandler(async (event) => {
     FROM resources r LEFT JOIN categories c ON c.id=r.category_id
     WHERE ${clause} ORDER BY r.is_featured DESC,r.published_at DESC,r.created_at DESC
     LIMIT ? OFFSET ?
-  `).bind(...args,size,(page-1)*size).all()
+  `).bind(user?.id ?? null, user?.id ?? null, ...args,size,(page-1)*size).all()
   const items = (results || []).map((item: any) => {
     let links: any[] = []
     try { links = item.links_json ? JSON.parse(item.links_json) : [] } catch { links = [] }

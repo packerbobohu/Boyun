@@ -6,9 +6,19 @@ const favoriteLoading = ref(false)
 const favoriteError = ref('')
 const route = useRoute()
 
-watch(() => props.resource?.is_favorited, value => {
-  isFavorited.value = Boolean(value)
-})
+// 跨首页、资源库和收藏页共享收藏状态，避免组件卸载/重新挂载后状态回退。
+const favoriteState = useState<Record<string, boolean>>('resource-favorite-state', () => ({}))
+const resourceKey = computed(() => String(props.resource?.id ?? ''))
+
+watch(() => props.resource?.is_favorited, serverValue => {
+  // 新列表数据以服务端收藏关系为准；同一页面内点击后的变化由共享状态维护。
+  if (resourceKey.value && typeof serverValue !== 'undefined') {
+    isFavorited.value = Boolean(serverValue)
+    favoriteState.value[resourceKey.value] = Boolean(serverValue)
+  } else if (resourceKey.value && typeof favoriteState.value[resourceKey.value] === 'boolean') {
+    isFavorited.value = favoriteState.value[resourceKey.value]
+  }
+}, { immediate: true })
 
 async function toggleFavorite() {
   const resourceId = props.resource?.id
@@ -23,6 +33,7 @@ async function toggleFavorite() {
         credentials: 'same-origin'
       })
       isFavorited.value = false
+      favoriteState.value[resourceKey.value] = false
     } else {
       await $fetch('/api/favorites', {
         method: 'POST',
@@ -30,6 +41,7 @@ async function toggleFavorite() {
         credentials: 'same-origin'
       })
       isFavorited.value = true
+      favoriteState.value[resourceKey.value] = true
     }
   } catch (error: any) {
     const status = Number(error?.statusCode || error?.status || error?.response?.status)
