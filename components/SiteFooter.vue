@@ -28,7 +28,7 @@ const { data: socialLinks } = await useFetch<any[]>('/api/social-links', { defau
             <svg v-else-if="item.icon === 'x'" viewBox="0 0 24 24" aria-hidden="true" class="footer-social-svg"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.62L5.4 22H2.25l7.25-8.29L1.8 2h6.4l4.43 6.96L18.9 2Zm-1.1 18h1.73L7.27 3.9H5.42L17.8 20Z" fill="currentColor"/></svg>
             <svg v-else-if="item.icon === 'telegram'" viewBox="0 0 24 24" aria-hidden="true" class="footer-social-svg"><path d="M21.7 4.35 18.5 19.4c-.24 1.06-.87 1.32-1.76.82l-4.87-3.59-2.35 2.26c-.26.26-.48.48-.98.48l.35-4.96 9.02-8.15c.39-.35-.08-.55-.6-.2L6.16 13.3l-4.8-1.5c-1.04-.32-1.06-1.04.22-1.55L20.35 3.1c.86-.32 1.62.2 1.35 1.25Z" fill="currentColor"/></svg>
             <span v-else class="footer-social-monogram">{{ (item.name || item.platform || '?').slice(0, 1).toUpperCase() }}</span>
-            <span class="footer-social-name">{{ item.name }}</span>
+            
             <span class="footer-social-arrow" aria-hidden="true">↗</span>
           </a>
         </div>
