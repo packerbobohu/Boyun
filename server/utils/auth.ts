@@ -19,11 +19,10 @@ async function hashToken(token: string): Promise<string> {
 }
 
 export async function hashPassword(password: string) {
-  const byteLength = new TextEncoder().encode(password).byteLength
-  if (password.length < 10 || byteLength > 72) {
+  if (password.length < 10 || password.length > 72) {
     throw createError({
       statusCode: 400,
-      statusMessage: '密码至少 10 个字符，且 UTF-8 编码不能超过 72 字节'
+      statusMessage: '密码长度必须为 10–72 个字符'
     })
   }
 
@@ -42,10 +41,6 @@ export async function createSession(event: H3Event, userId: string) {
   const expires = new Date(
     Date.now() + SESSION_DAYS * 86400000
   ).toISOString()
-
-  // Opportunistic cleanup keeps the sessions table bounded without a scheduled job.
-  await db(event).prepare('DELETE FROM sessions WHERE expires_at <= ?')
-    .bind(new Date().toISOString()).run()
 
   await db(event).prepare(
     `INSERT INTO sessions

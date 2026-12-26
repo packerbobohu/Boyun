@@ -1,13 +1,26 @@
 import { db } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const rawParam = getRouterParam(event, 'slug', { decode: true }) || ''
+  // [slug].get.ts 与 [id].put.ts 共用 /api/resources/:param 路径。
+  // Nitro 合并同一路径的不同 HTTP 方法时，动态参数名可能采用任意一方，
+  // 因此 GET 必须同时兼容 slug / id，避免生产环境出现“缺少资源标识”。
+  const routeParams = getRouterParams(event) as Record<string, string | undefined>
+  const rawParam = getRouterParam(event, 'slug')
+    || getRouterParam(event, 'id')
+    || routeParams.slug
+    || routeParams.id
+    || ''
   if (!rawParam) {
     throw createError({ statusCode: 400, statusMessage: '缺少资源标识' })
   }
 
-  // Explicitly decode once: getRouterParam does not decode unless requested.
-  const key = rawParam.trim()
+  // Nuxt/H3 会处理常规 URL 解码；额外解码仅用于兼容旧版双重编码链接。
+  let key = rawParam
+  try {
+    key = decodeURIComponent(rawParam)
+  } catch {
+    // 非法编码时保留原始参数，后续按普通 slug 查询。
+  }
 
   // 新版资源卡片使用 id-<数据库主键>，不再依赖中文或历史 slug。
   const isIdRoute = key.startsWith('id-')

@@ -4,7 +4,10 @@ import { assertSameOrigin, requireAdmin } from '../../utils/auth'
 export default defineEventHandler(async (event) => {
   assertSameOrigin(event)
   const admin = await requireAdmin(event)
-  const id = getRouterParam(event, 'id')!
+  // 与 [slug].get.ts 共用同一动态路由，兼容 Nitro 合并后的参数名称。
+  const routeParams = getRouterParams(event) as Record<string, string | undefined>
+  const id = getRouterParam(event, 'id') || getRouterParam(event, 'slug') || routeParams.id || routeParams.slug
+  if (!id) throw createError({ statusCode: 400, statusMessage: '缺少资源标识' })
   const body = await readBody(event)
   const title = String(body?.title || '').trim()
   if (!title) throw createError({ statusCode: 400, statusMessage: '标题不能为空' })

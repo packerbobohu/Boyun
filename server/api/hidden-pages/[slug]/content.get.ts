@@ -2,7 +2,7 @@ import { getHiddenPage, requireHiddenPageSession } from '../../../utils/hidden-p
 import { db } from '../../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const page = await getHiddenPage(event, getRouterParam(event, 'slug', { decode: true }) || '')
+  const page = await getHiddenPage(event, getRouterParam(event, 'slug') || '')
   await requireHiddenPageSession(event, page)
 
   const { results } = await db(event).prepare(`

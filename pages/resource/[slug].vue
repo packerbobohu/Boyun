@@ -8,8 +8,10 @@ const resourceKey = computed(() => {
 // Encode the route parameter exactly once. The API also accepts legacy slugs,
 // while new cards and favorites consistently link by database ID.
 const { data: r, error, refresh } = await useFetch<any>(
-  () => `/api/resources/${encodeURIComponent(resourceKey.value)}`,
-  { watch: [resourceKey], key: `resource-detail-${resourceKey.value}` }
+  () => resourceKey.value
+    ? `/api/resources/${encodeURIComponent(resourceKey.value)}`
+    : '/api/resources/__missing_resource_key__',
+  { watch: [resourceKey], key: `resource-detail-${resourceKey.value || 'missing'}` }
 )
 const { data: me } = await useFetch<any>('/api/auth/me')
 const message = ref('')

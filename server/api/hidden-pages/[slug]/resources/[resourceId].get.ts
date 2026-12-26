@@ -2,8 +2,8 @@ import { getHiddenPage, requireHiddenPageSession } from '../../../../utils/hidde
 import { db } from '../../../../utils/db'
 
 export default defineEventHandler(async (event) => {
-  const pageSlug = getRouterParam(event, 'slug', { decode: true }) || ''
-  const resourceId = getRouterParam(event, 'resourceId', { decode: true }) || ''
+  const pageSlug = getRouterParam(event, 'slug') || ''
+  const resourceId = getRouterParam(event, 'resourceId') || ''
 
   if (!resourceId.trim()) {
     throw createError({ statusCode: 400, statusMessage: '缺少资源标识' })
